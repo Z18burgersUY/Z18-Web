@@ -619,11 +619,635 @@ html[data-evento="estreno"][data-theme="light"] :is(#cart, #avisos):not([inert])
 html[data-evento="estreno"] :is(.safe-cart-top, .safe-avisos-top) { border-bottom-color: rgb(var(--est-rosa) / .55); }
 html[data-evento="estreno"] .safe-cart-bottom { border-top-color: rgb(var(--est-rosa) / .55); }
 
-/* ═════════════════ PLANTILLA · EVENTO NUEVO (Verano, Pascua, Día de la Madre…) ═════════════════
-   El próximo evento se suma con DOS pasos, sin tocar ninguna lógica: (1) una sección como esta en este archivo y (2) cambiar activeEvent en event-manager.js.
+/* ═════════════════ TEMPORADA 2026-2027 · EVENTOS POR FECHA (inicio de lo generado por tools/gen_temporada.py) ═════════════════ */
+
+@keyframes tm-titila { from { opacity: .35; transform: scale(.8); } to { opacity: 1; transform: scale(1.18); } }
+@keyframes tm-brillo { 0%, 70% { background-position: 160% 0, 0 0; } 100% { background-position: -60% 0, 0 0; } }
+
+/* ═════════════════ EVENTO · AÑO NUEVO 🎆 (del 27 de diciembre de 2026 al 2 de enero de 2027) ═════════════════
+   Se enciende SOLO por fecha: la lista CALENDARIO de event-manager.js lo pone del 27 de diciembre de 2026 al 2 de enero de 2027; pasado ese rango rige el evento que siga (o la web de siempre).
+   El gestor pone data-evento="anionuevo" en <html> antes del primer dibujo y todo lo de abajo se aplica. Es solo CSS: no toca la lógica (app.js).
+   Noche de fuegos artificiales: negro profundo con oro champán, plata y destellos rosa y cian. Los estallidos y las chispas de la cabecera los arma event-manager.js.
+   Mismo esquema que Navidad y la Edición Neón: 1) variables (paleta --tm-* y su mapeo a los tokens del sitio, oscuro y claro) · 2) detalles · 3) emojis de los títulos · 4) cabecera · 5) paneles.
+   Para cambiarle la paleta alcanza con las variables de las dos primeras reglas (modo oscuro y modo claro). */
+
+/* 1 · Variables — modo OSCURO (por defecto) */
+html[data-evento="anionuevo"] {
+  --evento-nombre: "Año Nuevo"; --evento-emoji: "🎆";
+  /* Colores de luz del evento (canales RGB): resplandores, tubo de la cabecera y decorado */
+  --tm-a: 255 208 96;
+  --tm-b: 255 110 190;
+  --tm-c: 90 220 255;
+  --tm-boton: 240 180 36; --tm-boton-hondo: 178 118 10;   /* degradé de botones, etiquetas y sello */
+  --tm-on: 22 14 0;                                        /* letra sobre esos botones */
+  --tm-tinta: 22 14 0;                                  /* letra oscura sobre el acento claro (avatar y botón de cuenta, modo oscuro) */
+
+  /* Superficies */
+  --z-bg: #0a0c13; --z-bg2: #10131d; --z-hero1: #1c1f33;
+  --z-card: #141726; --z-input: #0d101a; --z-chip: #212538;
+  --z-border: #343a56; --z-hairline: #565d80;
+  --z-muted: #f5f0e2; --z-muted2: #bfb9a8;
+
+  /* Tokens del sitio → paleta del evento */
+  --z-fire: 255 208 96;
+  --z-fire-deep: 168 112 8;
+  --z-gold: 232 236 250;
+  --z-gold-hi: 255 240 190;
+  --z-amber: 255 140 90;
+  --z-star: 255 214 90;
+  --z-on-fire: var(--tm-on);
+  --z-btn-a: var(--tm-boton); --z-btn-b: var(--tm-boton-hondo);
+  --z-glow-a: 255 200 70; --z-glow-b: 255 130 190; --z-glow-c: 255 170 60;
+
+  /* Campanita 🔔 y panel de avisos */
+  --campana-badge: rgb(var(--tm-boton));
+  --campana-badge-tx: rgb(var(--tm-on));
+  --campana-acento: rgb(var(--z-fire));
+  --campana-nuevo: rgb(var(--z-gold));
+  --campana-ico: rgb(var(--z-gold));
+}
+
+/* 1 · Variables — modo CLARO */
+html[data-evento="anionuevo"][data-theme="light"] {
+  --tm-a: 200 140 0; --tm-b: 214 30 130; --tm-c: 0 140 190;
+
+  --z-bg: #fffaf0; --z-bg2: #ffffff; --z-hero1: #fdeec4;
+  --z-card: #ffffff; --z-input: #fbf3de; --z-chip: #f8ecc8;
+  --z-border: #ecdcae; --z-hairline: #d9c58a;
+  --z-ink: #1b1405; --z-muted: #5a4a1e; --z-muted2: #6e5c2c;
+
+  --z-fire: 146 92 0;                   /* se lee como texto e ícono sobre fondo claro */
+  --z-fire-deep: 118 72 0;
+  --z-gold: 52 58 112;                   /* subtítulos, enlaces, foco, puntos y misiones */
+  --z-gold-hi: 120 130 220;
+  --z-gold-ink: 40 44 94; --z-gold-line: 70 78 150; --z-gold-deep: 40 44 94;
+  --z-amber: 176 70 20;
+  --z-star: 202 138 4; --z-star-ink: 146 64 14; --z-star-line: 202 138 4;
+  --z-glow-a: 230 170 20; --z-glow-b: 230 60 150; --z-glow-c: 230 150 20;
+
+  --campana-badge: rgb(var(--tm-boton));
+  --campana-acento: rgb(var(--z-fire));
+  --campana-nuevo: rgb(var(--z-star));
+  --campana-ico: rgb(var(--z-gold));
+}
+
+/* 2 · Detalles */
+html[data-evento="anionuevo"] *::selection { background: rgb(var(--tm-boton)); color: rgb(var(--tm-on)); }
+/* Cabecera: el logo y el título brillan con los colores del evento */
+html[data-evento="anionuevo"] .glow-logo { filter: drop-shadow(0 0 22px rgb(var(--tm-a) / .55)) drop-shadow(0 0 10px rgb(var(--tm-b) / .3)); }
+html[data-evento="anionuevo"] .glow-text { text-shadow: 0 0 10px rgb(var(--tm-a) / .6), 0 0 26px rgb(var(--tm-b) / .25); }
+html[data-evento="anionuevo"][data-theme="light"] .glow-text { text-shadow: 0 0 14px rgb(var(--tm-a) / .3); }
+html[data-evento="anionuevo"] .photo { background: linear-gradient(135deg, var(--z-hero1), var(--z-bg)); }
+/* Etiqueta de promoción: el degradé del evento con un aro de otro color de luz */
+html[data-evento="anionuevo"] .tag { background: linear-gradient(135deg, rgb(var(--tm-boton)), rgb(var(--tm-boton-hondo))); color: rgb(var(--tm-on));
+  box-shadow: 0 0 0 1px rgb(var(--tm-c) / .85), 0 0 14px rgb(var(--tm-a) / .5), 0 4px 14px rgba(0, 0, 0, .55); }
+/* Botón principal: al pasar el mouse brilla más */
+html[data-evento="anionuevo"] .btn-fire { box-shadow: 0 4px 18px rgb(var(--tm-a) / .45), 0 0 0 1px rgb(var(--tm-c) / .55); }
+html[data-evento="anionuevo"] .btn-fire:hover { box-shadow: 0 6px 26px rgb(var(--tm-a) / .7), 0 0 0 2px rgb(var(--tm-c) / .75); }
+/* Enlace destacado de la barra de secciones («Burgers»): lleva el degradé del botón, así que su letra es la del botón también cuando es el activo o tiene el mouse encima */
+html[data-evento="anionuevo"] .nl.nl-hot { color: rgb(var(--tm-on)); }
+/* Tarjetas al pasar el mouse */
+html[data-evento="anionuevo"] .menu-card:hover { box-shadow: 0 10px 28px -8px rgb(var(--tm-a) / .5), 0 0 18px -4px rgb(var(--tm-b) / .4); }
+/* Controles con relleno del acento claro (modo oscuro): llevan tinta oscura para leerse */
+html[data-evento="anionuevo"]:not([data-theme="light"]) #avatarEdit { color: rgb(var(--tm-tinta)); }
+html[data-evento="anionuevo"]:not([data-theme="light"]) #accBtn.\!text-white { color: rgb(var(--tm-tinta)) !important; }
+/* Contador del carrito: en claro el «dorado» del evento es profundo, así que va con letra blanca */
+html[data-evento="anionuevo"][data-theme="light"] #badge { color: #fff; }
+/* Puntos Z: las barras del medidor y de recompensas van de un color de luz al otro */
+html[data-evento="anionuevo"] :is(.z-meter-fill, .bar-fill) { background-image: linear-gradient(90deg, rgb(var(--tm-a)), rgb(var(--tm-b))); }
+html[data-evento="anionuevo"] .z-meter-fill { box-shadow: 0 0 10px rgb(var(--tm-a) / .5); }
+html[data-evento="anionuevo"]:not([data-theme="light"]) .price-tag { text-shadow: 0 0 14px rgb(var(--tm-a) / .4); }
+/* Campanita: cuando hay avisos nuevos, un brillo del color del evento */
+html[data-evento="anionuevo"] .campana.tiene-avisos { box-shadow: 0 0 12px rgb(var(--tm-a) / .55); }
+
+/* 3 · Emojis en los títulos (reemplazan al ícono de siempre, que se esconde mientras dura el evento) */
+html[data-evento="anionuevo"] :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle) > svg.ico { display: none; }
+html[data-evento="anionuevo"] :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle)::before {
+  display: inline-block; margin-right: .4em; font-size: .8em; line-height: 1; vertical-align: .04em; text-shadow: none; }
+html[data-evento="anionuevo"]:not([data-theme="light"]) :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle) { text-shadow: 0 0 20px rgb(var(--tm-a) / .4); }
+html[data-evento="anionuevo"] #burgers h2::before   { content: "🍔"; content: "🍔" / ""; }
+html[data-evento="anionuevo"] #combos h2::before    { content: "🥂"; content: "🥂" / ""; }
+html[data-evento="anionuevo"] #milanesas h2::before { content: "🍽️"; content: "🍽️" / ""; }
+html[data-evento="anionuevo"] #pizzetas h2::before  { content: "🍕"; content: "🍕" / ""; }
+html[data-evento="anionuevo"] #reclutas h2::before  { content: "🎈"; content: "🎈" / ""; }
+html[data-evento="anionuevo"] #minutas h2::before   { content: "🍟"; content: "🍟" / ""; }
+html[data-evento="anionuevo"] #bebidas h2::before   { content: "🍾"; content: "🍾" / ""; }
+html[data-evento="anionuevo"] #info h2::before      { content: "🕛"; content: "🕛" / ""; }
+html[data-evento="anionuevo"] #cartTitle::before     { content: "🎁"; content: "🎁" / ""; }
+html[data-evento="anionuevo"] #avisosTitle::before   { content: "🔔"; content: "🔔" / ""; }
+html[data-evento="anionuevo"] #accountTitle::before  { content: "🥳"; content: "🥳" / ""; }
+html[data-evento="anionuevo"] #loginTitle::before    { content: "🥳"; content: "🥳" / ""; }
+html[data-evento="anionuevo"] #registerTitle::before { content: "🎆"; content: "🎆" / ""; }
+/* «Mi cuenta»: títulos de las secciones (el del historial no tiene id: se lo encuentra por el bloque que le sigue) */
+html[data-evento="anionuevo"] :is(#misionesZ, #zRewardsBox) > h3::before { margin-right: .35em; font-size: .85em; }
+html[data-evento="anionuevo"] #misionesZ > h3::before   { content: "🎯"; content: "🎯" / ""; }
+html[data-evento="anionuevo"] #zRewardsBox > h3::before { content: "💎"; content: "💎" / ""; }
+html[data-evento="anionuevo"] h3:has(+ #orderHistory)::before { content: "🕛"; content: "🕛" / ""; margin-right: .35em; font-size: .85em; }   /* :has() va en regla aparte: si un navegador viejo no la entiende, solo se pierde este emoji */
+
+/* 4 · Cabecera: tubo de luz en el borde de arriba y las brasas de siempre pintadas con los colores del evento (el decorado lo arma event-manager.js) */
+html[data-evento="anionuevo"] header { border-bottom-color: rgb(var(--tm-a) / .7); }
+html[data-evento="anionuevo"] header::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px; pointer-events: none;
+  background: linear-gradient(90deg, rgb(var(--tm-c)), rgb(var(--tm-a)), rgb(var(--tm-b)), rgb(var(--tm-a)), rgb(var(--tm-c)));
+  box-shadow: 0 0 12px 1px rgb(var(--tm-a) / .8); }
+@keyframes parpadeo-anionuevo { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-evento="anionuevo"] header::before { animation: parpadeo-anionuevo 2.8s ease-in-out infinite; }
+}
+html[data-evento="anionuevo"] .ember { background: rgb(var(--tm-a)); box-shadow: 0 0 8px 2px rgb(var(--tm-a) / .75); }
+html[data-evento="anionuevo"] .ember:nth-child(3n) { background: rgb(var(--tm-c)); box-shadow: 0 0 8px 2px rgb(var(--tm-c) / .7); }
+html[data-evento="anionuevo"] .ember:nth-child(3n+1) { background: rgb(var(--tm-b)); box-shadow: 0 0 8px 2px rgb(var(--tm-b) / .7); }
+
+/* 5 · Paneles laterales (Carrito y Avisos): borde y halo del evento solo con el panel ABIERTO (cerrado, inert, espera fuera de pantalla y su sombra se asomaría por el borde derecho) */
+html[data-evento="anionuevo"] :is(#cart, #avisos) { border-left-color: rgb(var(--tm-a) / .65); }
+html[data-evento="anionuevo"] :is(#cart, #avisos):not([inert]) { box-shadow: -16px 0 44px -18px rgb(var(--tm-a) / .6), 0 25px 50px -12px rgba(0, 0, 0, .55); }
+html[data-evento="anionuevo"][data-theme="light"] :is(#cart, #avisos):not([inert]) { box-shadow: -16px 0 40px -18px rgb(var(--tm-a) / .4), 0 25px 50px -12px rgba(0, 0, 0, .25); }
+html[data-evento="anionuevo"] :is(.safe-cart-top, .safe-avisos-top) { border-bottom-color: rgb(var(--tm-a) / .55); }
+html[data-evento="anionuevo"] .safe-cart-bottom { border-top-color: rgb(var(--tm-a) / .55); }
+
+/* 6 · Adornos de la temporada: la tira de adornos en el borde de arriba de cada tarjeta y del pie, un destello que titila al lado de cada título y el brillo que cruza el botón principal (solo CSS: sin clics ni cambios de tamaño) */
+html[data-evento="anionuevo"] { --tm-tira: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 24' width='96' height='24'%3E%3Cpath d='M0 3Q12 13 24 3Q36 13 48 3Q60 13 72 3Q84 13 96 3' fill='none' stroke='%237d6a3a' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='14' r='8' fill='%23ffc83a' opacity='.28'/%3E%3Crect x='10.7' y='7.4' width='2.6' height='3.4' rx='.6' fill='%235b4a22'/%3E%3Cellipse cx='12' cy='13.6' rx='3' ry='3.7' fill='%23ffc83a'/%3E%3Ccircle cx='11' cy='12.5' r='.95' fill='%23fff' opacity='.75'/%3E%3Ccircle cx='36' cy='14' r='8' fill='%23ff4fa3' opacity='.28'/%3E%3Crect x='34.7' y='7.4' width='2.6' height='3.4' rx='.6' fill='%235b4a22'/%3E%3Cellipse cx='36' cy='13.6' rx='3' ry='3.7' fill='%23ff4fa3'/%3E%3Ccircle cx='35' cy='12.5' r='.95' fill='%23fff' opacity='.75'/%3E%3Ccircle cx='60' cy='14' r='8' fill='%233cd0ff' opacity='.28'/%3E%3Crect x='58.7' y='7.4' width='2.6' height='3.4' rx='.6' fill='%235b4a22'/%3E%3Cellipse cx='60' cy='13.6' rx='3' ry='3.7' fill='%233cd0ff'/%3E%3Ccircle cx='59' cy='12.5' r='.95' fill='%23fff' opacity='.75'/%3E%3Ccircle cx='84' cy='14' r='8' fill='%23ffc83a' opacity='.28'/%3E%3Crect x='82.7' y='7.4' width='2.6' height='3.4' rx='.6' fill='%235b4a22'/%3E%3Cellipse cx='84' cy='13.6' rx='3' ry='3.7' fill='%23ffc83a'/%3E%3Ccircle cx='83' cy='12.5' r='.95' fill='%23fff' opacity='.75'/%3E%3C/svg%3E"); --tm-tira-w: 72px; --tm-tira-h: 18px; }
+html[data-evento="anionuevo"] .menu-card { position: relative; }
+html[data-evento="anionuevo"] .menu-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: var(--tm-tira-h); pointer-events: none; border-radius: inherit;
+  background: var(--tm-tira) repeat-x 0 0 / var(--tm-tira-w) var(--tm-tira-h); }
+html[data-evento="anionuevo"] footer { position: relative; }
+html[data-evento="anionuevo"] footer::before { content: ""; position: absolute; top: -1px; left: 0; right: 0; height: var(--tm-tira-h); pointer-events: none; background: var(--tm-tira) repeat-x 0 0 / var(--tm-tira-w) var(--tm-tira-h); }
+html[data-evento="anionuevo"] section[data-t] h2 { position: relative; }
+html[data-evento="anionuevo"] section[data-t] h2::after { content: ""; position: absolute; left: calc(50% - .25em); top: -.5em; width: .5em; height: .5em; pointer-events: none; background: rgb(var(--tm-a)); clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }   /* corona del título: centrada arriba, fuera del flujo (no le quita lugar ni lo parte en dos líneas) y en el hueco de 56 px que ya hay entre secciones */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-evento="anionuevo"] section[data-t] h2::after { animation: tm-titila 2.6s cubic-bezier(.42, 0, .58, 1) infinite alternate; }
+  html[data-evento="anionuevo"] .btn-fire { background-image: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / .42) 50%, transparent 62%), linear-gradient(135deg, rgb(var(--z-btn-a)), rgb(var(--z-btn-b)));
+    background-size: 260% 100%, 100% 100%; background-repeat: no-repeat; background-position: 160% 0, 0 0; animation: tm-brillo 6.5s linear infinite; }
+}
+
+/* ═════════════════ EVENTO · REYES 👑 (del 3 al 6 de enero de 2027) ═════════════════
+   Se enciende SOLO por fecha: la lista CALENDARIO de event-manager.js lo pone del 3 al 6 de enero de 2027; pasado ese rango rige el evento que siga (o la web de siempre).
+   El gestor pone data-evento="reyes" en <html> antes del primer dibujo y todo lo de abajo se aplica. Es solo CSS: no toca la lógica (app.js).
+   Noche de la estrella: azul real profundo con oro. La estrella de Belén, la corona y el cielo estrellado de la cabecera los arma event-manager.js.
+   Mismo esquema que Navidad y la Edición Neón: 1) variables (paleta --tm-* y su mapeo a los tokens del sitio, oscuro y claro) · 2) detalles · 3) emojis de los títulos · 4) cabecera · 5) paneles.
+   Para cambiarle la paleta alcanza con las variables de las dos primeras reglas (modo oscuro y modo claro). */
+
+/* 1 · Variables — modo OSCURO (por defecto) */
+html[data-evento="reyes"] {
+  --evento-nombre: "Reyes"; --evento-emoji: "👑";
+  /* Colores de luz del evento (canales RGB): resplandores, tubo de la cabecera y decorado */
+  --tm-a: 255 214 102;
+  --tm-b: 150 190 255;
+  --tm-c: 255 244 214;
+  --tm-boton: 240 184 40; --tm-boton-hondo: 180 124 14;   /* degradé de botones, etiquetas y sello */
+  --tm-on: 20 14 0;                                        /* letra sobre esos botones */
+  --tm-tinta: 20 14 0;                                  /* letra oscura sobre el acento claro (avatar y botón de cuenta, modo oscuro) */
+
+  /* Superficies */
+  --z-bg: #070c26; --z-bg2: #0c1233; --z-hero1: #18235a;
+  --z-card: #0f1740; --z-input: #0a1030; --z-chip: #1a2766;
+  --z-border: #2c3b8a; --z-hairline: #4e60b8;
+  --z-muted: #eef1ff; --z-muted2: #b6c0ee;
+
+  /* Tokens del sitio → paleta del evento */
+  --z-fire: 255 214 102;
+  --z-fire-deep: 168 120 12;
+  --z-gold: 170 202 255;
+  --z-gold-hi: 255 232 160;
+  --z-amber: 255 170 80;
+  --z-star: 255 214 90;
+  --z-on-fire: var(--tm-on);
+  --z-btn-a: var(--tm-boton); --z-btn-b: var(--tm-boton-hondo);
+  --z-glow-a: 255 205 90; --z-glow-b: 150 190 255; --z-glow-c: 255 170 60;
+
+  /* Campanita 🔔 y panel de avisos */
+  --campana-badge: rgb(var(--tm-boton));
+  --campana-badge-tx: rgb(var(--tm-on));
+  --campana-acento: rgb(var(--z-fire));
+  --campana-nuevo: rgb(var(--z-gold));
+  --campana-ico: rgb(var(--z-gold));
+}
+
+/* 1 · Variables — modo CLARO */
+html[data-evento="reyes"][data-theme="light"] {
+  --tm-a: 196 134 0; --tm-b: 40 80 200; --tm-c: 30 60 170;
+
+  --z-bg: #f3f6ff; --z-bg2: #ffffff; --z-hero1: #dfe7ff;
+  --z-card: #ffffff; --z-input: #e9eeff; --z-chip: #dde5ff;
+  --z-border: #c5d0f5; --z-hairline: #a5b4e8;
+  --z-ink: #0d1233; --z-muted: #34406e; --z-muted2: #4a5684;
+
+  --z-fire: 140 86 0;                   /* se lee como texto e ícono sobre fondo claro */
+  --z-fire-deep: 112 68 0;
+  --z-gold: 30 52 150;                   /* subtítulos, enlaces, foco, puntos y misiones */
+  --z-gold-hi: 140 170 255;
+  --z-gold-ink: 24 40 120; --z-gold-line: 50 72 180; --z-gold-deep: 24 40 120;
+  --z-amber: 170 70 10;
+  --z-star: 202 138 4; --z-star-ink: 146 64 14; --z-star-line: 202 138 4;
+  --z-glow-a: 220 160 20; --z-glow-b: 60 100 220; --z-glow-c: 220 150 20;
+
+  --campana-badge: rgb(var(--tm-boton));
+  --campana-acento: rgb(var(--z-fire));
+  --campana-nuevo: rgb(var(--z-star));
+  --campana-ico: rgb(var(--z-gold));
+}
+
+/* 2 · Detalles */
+html[data-evento="reyes"] *::selection { background: rgb(var(--tm-boton)); color: rgb(var(--tm-on)); }
+/* Cabecera: el logo y el título brillan con los colores del evento */
+html[data-evento="reyes"] .glow-logo { filter: drop-shadow(0 0 22px rgb(var(--tm-a) / .55)) drop-shadow(0 0 10px rgb(var(--tm-b) / .3)); }
+html[data-evento="reyes"] .glow-text { text-shadow: 0 0 10px rgb(var(--tm-a) / .6), 0 0 26px rgb(var(--tm-b) / .25); }
+html[data-evento="reyes"][data-theme="light"] .glow-text { text-shadow: 0 0 14px rgb(var(--tm-a) / .3); }
+html[data-evento="reyes"] .photo { background: linear-gradient(135deg, var(--z-hero1), var(--z-bg)); }
+/* Etiqueta de promoción: el degradé del evento con un aro de otro color de luz */
+html[data-evento="reyes"] .tag { background: linear-gradient(135deg, rgb(var(--tm-boton)), rgb(var(--tm-boton-hondo))); color: rgb(var(--tm-on));
+  box-shadow: 0 0 0 1px rgb(var(--tm-c) / .85), 0 0 14px rgb(var(--tm-a) / .5), 0 4px 14px rgba(0, 0, 0, .55); }
+/* Botón principal: al pasar el mouse brilla más */
+html[data-evento="reyes"] .btn-fire { box-shadow: 0 4px 18px rgb(var(--tm-a) / .45), 0 0 0 1px rgb(var(--tm-c) / .55); }
+html[data-evento="reyes"] .btn-fire:hover { box-shadow: 0 6px 26px rgb(var(--tm-a) / .7), 0 0 0 2px rgb(var(--tm-c) / .75); }
+/* Enlace destacado de la barra de secciones («Burgers»): lleva el degradé del botón, así que su letra es la del botón también cuando es el activo o tiene el mouse encima */
+html[data-evento="reyes"] .nl.nl-hot { color: rgb(var(--tm-on)); }
+/* Tarjetas al pasar el mouse */
+html[data-evento="reyes"] .menu-card:hover { box-shadow: 0 10px 28px -8px rgb(var(--tm-a) / .5), 0 0 18px -4px rgb(var(--tm-b) / .4); }
+/* Controles con relleno del acento claro (modo oscuro): llevan tinta oscura para leerse */
+html[data-evento="reyes"]:not([data-theme="light"]) #avatarEdit { color: rgb(var(--tm-tinta)); }
+html[data-evento="reyes"]:not([data-theme="light"]) #accBtn.\!text-white { color: rgb(var(--tm-tinta)) !important; }
+/* Contador del carrito: en claro el «dorado» del evento es profundo, así que va con letra blanca */
+html[data-evento="reyes"][data-theme="light"] #badge { color: #fff; }
+/* Puntos Z: las barras del medidor y de recompensas van de un color de luz al otro */
+html[data-evento="reyes"] :is(.z-meter-fill, .bar-fill) { background-image: linear-gradient(90deg, rgb(var(--tm-a)), rgb(var(--tm-b))); }
+html[data-evento="reyes"] .z-meter-fill { box-shadow: 0 0 10px rgb(var(--tm-a) / .5); }
+html[data-evento="reyes"]:not([data-theme="light"]) .price-tag { text-shadow: 0 0 14px rgb(var(--tm-a) / .4); }
+/* Campanita: cuando hay avisos nuevos, un brillo del color del evento */
+html[data-evento="reyes"] .campana.tiene-avisos { box-shadow: 0 0 12px rgb(var(--tm-a) / .55); }
+
+/* 3 · Emojis en los títulos (reemplazan al ícono de siempre, que se esconde mientras dura el evento) */
+html[data-evento="reyes"] :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle) > svg.ico { display: none; }
+html[data-evento="reyes"] :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle)::before {
+  display: inline-block; margin-right: .4em; font-size: .8em; line-height: 1; vertical-align: .04em; text-shadow: none; }
+html[data-evento="reyes"]:not([data-theme="light"]) :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle) { text-shadow: 0 0 20px rgb(var(--tm-a) / .4); }
+html[data-evento="reyes"] #burgers h2::before   { content: "🍔"; content: "🍔" / ""; }
+html[data-evento="reyes"] #combos h2::before    { content: "⭐"; content: "⭐" / ""; }
+html[data-evento="reyes"] #milanesas h2::before { content: "🥩"; content: "🥩" / ""; }
+html[data-evento="reyes"] #pizzetas h2::before  { content: "🍕"; content: "🍕" / ""; }
+html[data-evento="reyes"] #reclutas h2::before  { content: "🎁"; content: "🎁" / ""; }
+html[data-evento="reyes"] #minutas h2::before   { content: "🍟"; content: "🍟" / ""; }
+html[data-evento="reyes"] #bebidas h2::before   { content: "🥤"; content: "🥤" / ""; }
+html[data-evento="reyes"] #info h2::before      { content: "🌟"; content: "🌟" / ""; }
+html[data-evento="reyes"] #cartTitle::before     { content: "🎁"; content: "🎁" / ""; }
+html[data-evento="reyes"] #avisosTitle::before   { content: "🔔"; content: "🔔" / ""; }
+html[data-evento="reyes"] #accountTitle::before  { content: "👑"; content: "👑" / ""; }
+html[data-evento="reyes"] #loginTitle::before    { content: "👑"; content: "👑" / ""; }
+html[data-evento="reyes"] #registerTitle::before { content: "⭐"; content: "⭐" / ""; }
+/* «Mi cuenta»: títulos de las secciones (el del historial no tiene id: se lo encuentra por el bloque que le sigue) */
+html[data-evento="reyes"] :is(#misionesZ, #zRewardsBox) > h3::before { margin-right: .35em; font-size: .85em; }
+html[data-evento="reyes"] #misionesZ > h3::before   { content: "🎯"; content: "🎯" / ""; }
+html[data-evento="reyes"] #zRewardsBox > h3::before { content: "💎"; content: "💎" / ""; }
+html[data-evento="reyes"] h3:has(+ #orderHistory)::before { content: "📜"; content: "📜" / ""; margin-right: .35em; font-size: .85em; }   /* :has() va en regla aparte: si un navegador viejo no la entiende, solo se pierde este emoji */
+
+/* 4 · Cabecera: tubo de luz en el borde de arriba y las brasas de siempre pintadas con los colores del evento (el decorado lo arma event-manager.js) */
+html[data-evento="reyes"] header { border-bottom-color: rgb(var(--tm-a) / .7); }
+html[data-evento="reyes"] header::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px; pointer-events: none;
+  background: linear-gradient(90deg, rgb(var(--tm-c)), rgb(var(--tm-a)), rgb(var(--tm-b)), rgb(var(--tm-a)), rgb(var(--tm-c)));
+  box-shadow: 0 0 12px 1px rgb(var(--tm-a) / .8); }
+html[data-evento="reyes"] .ember { background: rgb(var(--tm-a)); box-shadow: 0 0 8px 2px rgb(var(--tm-a) / .75); }
+html[data-evento="reyes"] .ember:nth-child(3n) { background: rgb(var(--tm-c)); box-shadow: 0 0 8px 2px rgb(var(--tm-c) / .7); }
+html[data-evento="reyes"] .ember:nth-child(3n+1) { background: rgb(var(--tm-b)); box-shadow: 0 0 8px 2px rgb(var(--tm-b) / .7); }
+
+/* 5 · Paneles laterales (Carrito y Avisos): borde y halo del evento solo con el panel ABIERTO (cerrado, inert, espera fuera de pantalla y su sombra se asomaría por el borde derecho) */
+html[data-evento="reyes"] :is(#cart, #avisos) { border-left-color: rgb(var(--tm-a) / .65); }
+html[data-evento="reyes"] :is(#cart, #avisos):not([inert]) { box-shadow: -16px 0 44px -18px rgb(var(--tm-a) / .6), 0 25px 50px -12px rgba(0, 0, 0, .55); }
+html[data-evento="reyes"][data-theme="light"] :is(#cart, #avisos):not([inert]) { box-shadow: -16px 0 40px -18px rgb(var(--tm-a) / .4), 0 25px 50px -12px rgba(0, 0, 0, .25); }
+html[data-evento="reyes"] :is(.safe-cart-top, .safe-avisos-top) { border-bottom-color: rgb(var(--tm-a) / .55); }
+html[data-evento="reyes"] .safe-cart-bottom { border-top-color: rgb(var(--tm-a) / .55); }
+
+/* 6 · Adornos de la temporada: la tira de adornos en el borde de arriba de cada tarjeta y del pie, un destello que titila al lado de cada título y el brillo que cruza el botón principal (solo CSS: sin clics ni cambios de tamaño) */
+html[data-evento="reyes"] { --tm-tira: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 24' width='96' height='24'%3E%3Cpath d='M0 3Q12 13 24 3Q36 13 48 3Q60 13 72 3Q84 13 96 3' fill='none' stroke='%237d6a3a' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='14' r='7.5' fill='%23ffd45a' opacity='.22'/%3E%3Cpath d='M12 7.6V9' stroke='%237d6a3a' stroke-width='.9'/%3E%3Cpath d='M12 8.8L13.56 12.44L17.2 14L13.56 15.56L12 19.2L10.44 15.56L6.8 14L10.44 12.44Z' fill='%23ffd45a'/%3E%3Ccircle cx='36' cy='14' r='7.5' fill='%23fff1c2' opacity='.22'/%3E%3Cpath d='M36 7.6V9' stroke='%237d6a3a' stroke-width='.9'/%3E%3Cpath d='M36 8.8L37.56 12.44L41.2 14L37.56 15.56L36 19.2L34.44 15.56L30.8 14L34.44 12.44Z' fill='%23fff1c2'/%3E%3Ccircle cx='60' cy='14' r='7.5' fill='%239dc2ff' opacity='.22'/%3E%3Cpath d='M60 7.6V9' stroke='%237d6a3a' stroke-width='.9'/%3E%3Cpath d='M60 8.8L61.56 12.44L65.2 14L61.56 15.56L60 19.2L58.44 15.56L54.8 14L58.44 12.44Z' fill='%239dc2ff'/%3E%3Ccircle cx='84' cy='14' r='7.5' fill='%23ffd45a' opacity='.22'/%3E%3Cpath d='M84 7.6V9' stroke='%237d6a3a' stroke-width='.9'/%3E%3Cpath d='M84 8.8L85.56 12.44L89.2 14L85.56 15.56L84 19.2L82.44 15.56L78.8 14L82.44 12.44Z' fill='%23ffd45a'/%3E%3C/svg%3E"); --tm-tira-w: 72px; --tm-tira-h: 18px; }
+html[data-evento="reyes"] .menu-card { position: relative; }
+html[data-evento="reyes"] .menu-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: var(--tm-tira-h); pointer-events: none; border-radius: inherit;
+  background: var(--tm-tira) repeat-x 0 0 / var(--tm-tira-w) var(--tm-tira-h); }
+html[data-evento="reyes"] footer { position: relative; }
+html[data-evento="reyes"] footer::before { content: ""; position: absolute; top: -1px; left: 0; right: 0; height: var(--tm-tira-h); pointer-events: none; background: var(--tm-tira) repeat-x 0 0 / var(--tm-tira-w) var(--tm-tira-h); }
+html[data-evento="reyes"] section[data-t] h2 { position: relative; }
+html[data-evento="reyes"] section[data-t] h2::after { content: ""; position: absolute; left: calc(50% - .25em); top: -.5em; width: .5em; height: .5em; pointer-events: none; background: rgb(var(--tm-a)); clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }   /* corona del título: centrada arriba, fuera del flujo (no le quita lugar ni lo parte en dos líneas) y en el hueco de 56 px que ya hay entre secciones */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-evento="reyes"] section[data-t] h2::after { animation: tm-titila 2.6s cubic-bezier(.42, 0, .58, 1) infinite alternate; }
+  html[data-evento="reyes"] .btn-fire { background-image: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / .42) 50%, transparent 62%), linear-gradient(135deg, rgb(var(--z-btn-a)), rgb(var(--z-btn-b)));
+    background-size: 260% 100%, 100% 100%; background-repeat: no-repeat; background-position: 160% 0, 0 0; animation: tm-brillo 6.5s linear infinite; }
+}
+
+/* ═════════════════ EVENTO · VERANO ☀️ (del 7 al 21 de enero y del 10 al 28 de febrero de 2027) ═════════════════
+   Se enciende SOLO por fecha: la lista CALENDARIO de event-manager.js lo pone del 7 al 21 de enero y del 10 al 28 de febrero de 2027; pasado ese rango rige el evento que siga (o la web de siempre).
+   El gestor pone data-evento="verano" en <html> antes del primer dibujo y todo lo de abajo se aplica. Es solo CSS: no toca la lógica (app.js).
+   Playa: azul océano profundo con sol amarillo, turquesa y coral. El sol con rayos y las olas de la cabecera los arma event-manager.js.
+   Mismo esquema que Navidad y la Edición Neón: 1) variables (paleta --tm-* y su mapeo a los tokens del sitio, oscuro y claro) · 2) detalles · 3) emojis de los títulos · 4) cabecera · 5) paneles.
+   Para cambiarle la paleta alcanza con las variables de las dos primeras reglas (modo oscuro y modo claro). */
+
+/* 1 · Variables — modo OSCURO (por defecto) */
+html[data-evento="verano"] {
+  --evento-nombre: "Verano"; --evento-emoji: "☀️";
+  /* Colores de luz del evento (canales RGB): resplandores, tubo de la cabecera y decorado */
+  --tm-a: 255 200 61;
+  --tm-b: 94 234 212;
+  --tm-c: 255 107 87;
+  --tm-boton: 214 52 36; --tm-boton-hondo: 168 30 26;   /* degradé de botones, etiquetas y sello */
+  --tm-on: 255 255 255;                                        /* letra sobre esos botones */
+  --tm-tinta: 4 32 42;                                  /* letra oscura sobre el acento claro (avatar y botón de cuenta, modo oscuro) */
+
+  /* Superficies */
+  --z-bg: #04202a; --z-bg2: #082c38; --z-hero1: #0c4a5c;
+  --z-card: #0a3040; --z-input: #052530; --z-chip: #0f4152;
+  --z-border: #17607a; --z-hairline: #2f8ba8;
+  --z-muted: #eafcff; --z-muted2: #a9d6e0;
+
+  /* Tokens del sitio → paleta del evento */
+  --z-fire: 255 200 61;
+  --z-fire-deep: 224 130 10;
+  --z-gold: 94 234 212;
+  --z-gold-hi: 180 250 238;
+  --z-amber: 255 120 90;
+  --z-star: 255 214 90;
+  --z-on-fire: var(--tm-on);
+  --z-btn-a: var(--tm-boton); --z-btn-b: var(--tm-boton-hondo);
+  --z-glow-a: 255 190 50; --z-glow-b: 94 234 212; --z-glow-c: 255 107 87;
+
+  /* Campanita 🔔 y panel de avisos */
+  --campana-badge: rgb(var(--tm-boton));
+  --campana-badge-tx: rgb(var(--tm-on));
+  --campana-acento: rgb(var(--z-fire));
+  --campana-nuevo: rgb(var(--z-gold));
+  --campana-ico: rgb(var(--z-gold));
+}
+
+/* 1 · Variables — modo CLARO */
+html[data-evento="verano"][data-theme="light"] {
+  --tm-a: 240 160 0; --tm-b: 0 150 170; --tm-c: 230 80 60;
+
+  --z-bg: #fffaf0; --z-bg2: #ffffff; --z-hero1: #d6f3f2;
+  --z-card: #ffffff; --z-input: #f4efe2; --z-chip: #e3f3f1;
+  --z-border: #cfe5e2; --z-hairline: #a9d1cc;
+  --z-ink: #082a33; --z-muted: #2d5560; --z-muted2: #456b76;
+
+  --z-fire: 190 44 28;                   /* se lee como texto e ícono sobre fondo claro */
+  --z-fire-deep: 160 30 22;
+  --z-gold: 0 102 122;                   /* subtítulos, enlaces, foco, puntos y misiones */
+  --z-gold-hi: 80 200 190;
+  --z-gold-ink: 0 82 100; --z-gold-line: 0 120 140; --z-gold-deep: 0 82 100;
+  --z-amber: 190 70 20;
+  --z-star: 202 138 4; --z-star-ink: 146 64 14; --z-star-line: 202 138 4;
+  --z-glow-a: 240 170 20; --z-glow-b: 0 160 180; --z-glow-c: 230 90 70;
+
+  --campana-badge: rgb(var(--tm-boton));
+  --campana-acento: rgb(var(--z-fire));
+  --campana-nuevo: rgb(var(--z-star));
+  --campana-ico: rgb(var(--z-gold));
+}
+
+/* 2 · Detalles */
+html[data-evento="verano"] *::selection { background: rgb(var(--tm-boton)); color: rgb(var(--tm-on)); }
+/* Cabecera: el logo y el título brillan con los colores del evento */
+html[data-evento="verano"] .glow-logo { filter: drop-shadow(0 0 22px rgb(var(--tm-a) / .55)) drop-shadow(0 0 10px rgb(var(--tm-b) / .3)); }
+html[data-evento="verano"] .glow-text { text-shadow: 0 0 10px rgb(var(--tm-a) / .6), 0 0 26px rgb(var(--tm-b) / .25); }
+html[data-evento="verano"][data-theme="light"] .glow-text { text-shadow: 0 0 14px rgb(var(--tm-a) / .3); }
+html[data-evento="verano"] .photo { background: linear-gradient(135deg, var(--z-hero1), var(--z-bg)); }
+/* Etiqueta de promoción: el degradé del evento con un aro de otro color de luz */
+html[data-evento="verano"] .tag { background: linear-gradient(135deg, rgb(var(--tm-boton)), rgb(var(--tm-boton-hondo))); color: rgb(var(--tm-on));
+  box-shadow: 0 0 0 1px rgb(var(--tm-c) / .85), 0 0 14px rgb(var(--tm-a) / .5), 0 4px 14px rgba(0, 0, 0, .55); }
+/* Botón principal: al pasar el mouse brilla más */
+html[data-evento="verano"] .btn-fire { box-shadow: 0 4px 18px rgb(var(--tm-a) / .45), 0 0 0 1px rgb(var(--tm-c) / .55); }
+html[data-evento="verano"] .btn-fire:hover { box-shadow: 0 6px 26px rgb(var(--tm-a) / .7), 0 0 0 2px rgb(var(--tm-c) / .75); }
+/* Enlace destacado de la barra de secciones («Burgers»): lleva el degradé del botón, así que su letra es la del botón también cuando es el activo o tiene el mouse encima */
+html[data-evento="verano"] .nl.nl-hot { color: rgb(var(--tm-on)); }
+/* Tarjetas al pasar el mouse */
+html[data-evento="verano"] .menu-card:hover { box-shadow: 0 10px 28px -8px rgb(var(--tm-a) / .5), 0 0 18px -4px rgb(var(--tm-b) / .4); }
+/* Controles con relleno del acento claro (modo oscuro): llevan tinta oscura para leerse */
+html[data-evento="verano"]:not([data-theme="light"]) #avatarEdit { color: rgb(var(--tm-tinta)); }
+html[data-evento="verano"]:not([data-theme="light"]) #accBtn.\!text-white { color: rgb(var(--tm-tinta)) !important; }
+/* Contador del carrito: en claro el «dorado» del evento es profundo, así que va con letra blanca */
+html[data-evento="verano"][data-theme="light"] #badge { color: #fff; }
+/* Puntos Z: las barras del medidor y de recompensas van de un color de luz al otro */
+html[data-evento="verano"] :is(.z-meter-fill, .bar-fill) { background-image: linear-gradient(90deg, rgb(var(--tm-a)), rgb(var(--tm-b))); }
+html[data-evento="verano"] .z-meter-fill { box-shadow: 0 0 10px rgb(var(--tm-a) / .5); }
+html[data-evento="verano"]:not([data-theme="light"]) .price-tag { text-shadow: 0 0 14px rgb(var(--tm-a) / .4); }
+/* Campanita: cuando hay avisos nuevos, un brillo del color del evento */
+html[data-evento="verano"] .campana.tiene-avisos { box-shadow: 0 0 12px rgb(var(--tm-a) / .55); }
+
+/* 3 · Emojis en los títulos (reemplazan al ícono de siempre, que se esconde mientras dura el evento) */
+html[data-evento="verano"] :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle) > svg.ico { display: none; }
+html[data-evento="verano"] :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle)::before {
+  display: inline-block; margin-right: .4em; font-size: .8em; line-height: 1; vertical-align: .04em; text-shadow: none; }
+html[data-evento="verano"]:not([data-theme="light"]) :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle) { text-shadow: 0 0 20px rgb(var(--tm-a) / .4); }
+html[data-evento="verano"] #burgers h2::before   { content: "🍔"; content: "🍔" / ""; }
+html[data-evento="verano"] #combos h2::before    { content: "🏖️"; content: "🏖️" / ""; }
+html[data-evento="verano"] #milanesas h2::before { content: "🥩"; content: "🥩" / ""; }
+html[data-evento="verano"] #pizzetas h2::before  { content: "🍕"; content: "🍕" / ""; }
+html[data-evento="verano"] #reclutas h2::before  { content: "🪁"; content: "🪁" / ""; }
+html[data-evento="verano"] #minutas h2::before   { content: "🍟"; content: "🍟" / ""; }
+html[data-evento="verano"] #bebidas h2::before   { content: "🍉"; content: "🍉" / ""; }
+html[data-evento="verano"] #info h2::before      { content: "🌊"; content: "🌊" / ""; }
+html[data-evento="verano"] #cartTitle::before     { content: "🧺"; content: "🧺" / ""; }
+html[data-evento="verano"] #avisosTitle::before   { content: "🔔"; content: "🔔" / ""; }
+html[data-evento="verano"] #accountTitle::before  { content: "😎"; content: "😎" / ""; }
+html[data-evento="verano"] #loginTitle::before    { content: "😎"; content: "😎" / ""; }
+html[data-evento="verano"] #registerTitle::before { content: "🏄"; content: "🏄" / ""; }
+/* «Mi cuenta»: títulos de las secciones (el del historial no tiene id: se lo encuentra por el bloque que le sigue) */
+html[data-evento="verano"] :is(#misionesZ, #zRewardsBox) > h3::before { margin-right: .35em; font-size: .85em; }
+html[data-evento="verano"] #misionesZ > h3::before   { content: "🎯"; content: "🎯" / ""; }
+html[data-evento="verano"] #zRewardsBox > h3::before { content: "🐚"; content: "🐚" / ""; }
+html[data-evento="verano"] h3:has(+ #orderHistory)::before { content: "🌅"; content: "🌅" / ""; margin-right: .35em; font-size: .85em; }   /* :has() va en regla aparte: si un navegador viejo no la entiende, solo se pierde este emoji */
+
+/* 4 · Cabecera: tubo de luz en el borde de arriba y las brasas de siempre pintadas con los colores del evento (el decorado lo arma event-manager.js) */
+html[data-evento="verano"] header { border-bottom-color: rgb(var(--tm-a) / .7); }
+html[data-evento="verano"] header::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px; pointer-events: none;
+  background: linear-gradient(90deg, rgb(var(--tm-c)), rgb(var(--tm-a)), rgb(var(--tm-b)), rgb(var(--tm-a)), rgb(var(--tm-c)));
+  box-shadow: 0 0 12px 1px rgb(var(--tm-a) / .8); }
+html[data-evento="verano"] .ember { background: rgb(var(--tm-a)); box-shadow: 0 0 8px 2px rgb(var(--tm-a) / .75); }
+html[data-evento="verano"] .ember:nth-child(3n) { background: rgb(var(--tm-c)); box-shadow: 0 0 8px 2px rgb(var(--tm-c) / .7); }
+html[data-evento="verano"] .ember:nth-child(3n+1) { background: rgb(var(--tm-b)); box-shadow: 0 0 8px 2px rgb(var(--tm-b) / .7); }
+
+/* 5 · Paneles laterales (Carrito y Avisos): borde y halo del evento solo con el panel ABIERTO (cerrado, inert, espera fuera de pantalla y su sombra se asomaría por el borde derecho) */
+html[data-evento="verano"] :is(#cart, #avisos) { border-left-color: rgb(var(--tm-a) / .65); }
+html[data-evento="verano"] :is(#cart, #avisos):not([inert]) { box-shadow: -16px 0 44px -18px rgb(var(--tm-a) / .6), 0 25px 50px -12px rgba(0, 0, 0, .55); }
+html[data-evento="verano"][data-theme="light"] :is(#cart, #avisos):not([inert]) { box-shadow: -16px 0 40px -18px rgb(var(--tm-a) / .4), 0 25px 50px -12px rgba(0, 0, 0, .25); }
+html[data-evento="verano"] :is(.safe-cart-top, .safe-avisos-top) { border-bottom-color: rgb(var(--tm-a) / .55); }
+html[data-evento="verano"] .safe-cart-bottom { border-top-color: rgb(var(--tm-a) / .55); }
+
+/* 6 · Adornos de la temporada: la tira de adornos en el borde de arriba de cada tarjeta y del pie, un destello que titila al lado de cada título y el brillo que cruza el botón principal (solo CSS: sin clics ni cambios de tamaño) */
+html[data-evento="verano"] { --tm-tira: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 12' width='64' height='12'%3E%3Cpath d='M0 7Q8 1 16 7T32 7T48 7T64 7V0H0Z' fill='%2317c3b2' opacity='.6'/%3E%3Cpath d='M0 7Q8 1 16 7T32 7T48 7T64 7' fill='none' stroke='%23d8fff7' stroke-width='1.5' opacity='.95'/%3E%3C/svg%3E"); --tm-tira-w: 64px; --tm-tira-h: 12px; }
+html[data-evento="verano"] .menu-card { position: relative; }
+html[data-evento="verano"] .menu-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: var(--tm-tira-h); pointer-events: none; border-radius: inherit;
+  background: var(--tm-tira) repeat-x 0 0 / var(--tm-tira-w) var(--tm-tira-h); }
+html[data-evento="verano"] footer { position: relative; }
+html[data-evento="verano"] footer::before { content: ""; position: absolute; top: -1px; left: 0; right: 0; height: var(--tm-tira-h); pointer-events: none; background: var(--tm-tira) repeat-x 0 0 / var(--tm-tira-w) var(--tm-tira-h); }
+html[data-evento="verano"] section[data-t] h2 { position: relative; }
+html[data-evento="verano"] section[data-t] h2::after { content: ""; position: absolute; left: calc(50% - .25em); top: -.5em; width: .5em; height: .5em; pointer-events: none; background: rgb(var(--tm-a)); border-radius: 50%; box-shadow: 0 0 .35em rgb(var(--tm-a) / .9); }   /* corona del título: centrada arriba, fuera del flujo (no le quita lugar ni lo parte en dos líneas) y en el hueco de 56 px que ya hay entre secciones */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-evento="verano"] section[data-t] h2::after { animation: tm-titila 2.6s cubic-bezier(.42, 0, .58, 1) infinite alternate; }
+  html[data-evento="verano"] .btn-fire { background-image: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / .42) 50%, transparent 62%), linear-gradient(135deg, rgb(var(--z-btn-a)), rgb(var(--z-btn-b)));
+    background-size: 260% 100%, 100% 100%; background-repeat: no-repeat; background-position: 160% 0, 0 0; animation: tm-brillo 6.5s linear infinite; }
+}
+
+/* ═════════════════ EVENTO · CARNAVAL 🥁 (del 22 de enero al 9 de febrero de 2027 (fechas aproximadas)) ═════════════════
+   Se enciende SOLO por fecha: la lista CALENDARIO de event-manager.js lo pone del 22 de enero al 9 de febrero de 2027 (fechas aproximadas); pasado ese rango rige el evento que siga (o la web de siempre).
+   El gestor pone data-evento="carnaval" en <html> antes del primer dibujo y todo lo de abajo se aplica. Es solo CSS: no toca la lógica (app.js).
+   Fiesta de color: violeta profundo con magenta, amarillo, cian y verde. El confeti y las serpentinas de la cabecera los arma event-manager.js.
+   Mismo esquema que Navidad y la Edición Neón: 1) variables (paleta --tm-* y su mapeo a los tokens del sitio, oscuro y claro) · 2) detalles · 3) emojis de los títulos · 4) cabecera · 5) paneles.
+   Para cambiarle la paleta alcanza con las variables de las dos primeras reglas (modo oscuro y modo claro). */
+
+/* 1 · Variables — modo OSCURO (por defecto) */
+html[data-evento="carnaval"] {
+  --evento-nombre: "Carnaval"; --evento-emoji: "🥁";
+  /* Colores de luz del evento (canales RGB): resplandores, tubo de la cabecera y decorado */
+  --tm-a: 255 224 64;
+  --tm-b: 255 60 170;
+  --tm-c: 60 230 130;
+  --tm-boton: 214 0 120; --tm-boton-hondo: 150 0 130;   /* degradé de botones, etiquetas y sello */
+  --tm-on: 255 255 255;                                        /* letra sobre esos botones */
+  --tm-tinta: 30 8 60;                                  /* letra oscura sobre el acento claro (avatar y botón de cuenta, modo oscuro) */
+
+  /* Superficies */
+  --z-bg: #14062c; --z-bg2: #1d0a40; --z-hero1: #3a0f63;
+  --z-card: #200c47; --z-input: #160835; --z-chip: #331468;
+  --z-border: #4c2490; --z-hairline: #7a45c8;
+  --z-muted: #f6eaff; --z-muted2: #cdb2f0;
+
+  /* Tokens del sitio → paleta del evento */
+  --z-fire: 255 224 64;
+  --z-fire-deep: 214 150 0;
+  --z-gold: 90 224 255;
+  --z-gold-hi: 190 240 255;
+  --z-amber: 255 90 170;
+  --z-star: 255 224 64;
+  --z-on-fire: var(--tm-on);
+  --z-btn-a: var(--tm-boton); --z-btn-b: var(--tm-boton-hondo);
+  --z-glow-a: 255 214 40; --z-glow-b: 255 60 170; --z-glow-c: 60 220 255;
+
+  /* Campanita 🔔 y panel de avisos */
+  --campana-badge: rgb(var(--tm-boton));
+  --campana-badge-tx: rgb(var(--tm-on));
+  --campana-acento: rgb(var(--z-fire));
+  --campana-nuevo: rgb(var(--z-gold));
+  --campana-ico: rgb(var(--z-gold));
+}
+
+/* 1 · Variables — modo CLARO */
+html[data-evento="carnaval"][data-theme="light"] {
+  --tm-a: 230 150 0; --tm-b: 220 20 130; --tm-c: 0 150 90;
+
+  --z-bg: #fff6fd; --z-bg2: #ffffff; --z-hero1: #ffe3f6;
+  --z-card: #ffffff; --z-input: #fbeaf8; --z-chip: #f9dcf3;
+  --z-border: #efc4e6; --z-hairline: #dca0d0;
+  --z-ink: #2a0a3a; --z-muted: #5a2a6e; --z-muted2: #744488;
+
+  --z-fire: 186 0 106;                   /* se lee como texto e ícono sobre fondo claro */
+  --z-fire-deep: 150 0 90;
+  --z-gold: 80 30 170;                   /* subtítulos, enlaces, foco, puntos y misiones */
+  --z-gold-hi: 170 140 250;
+  --z-gold-ink: 64 20 140; --z-gold-line: 100 50 200; --z-gold-deep: 64 20 140;
+  --z-amber: 190 60 10;
+  --z-star: 202 138 4; --z-star-ink: 146 64 14; --z-star-line: 202 138 4;
+  --z-glow-a: 240 170 20; --z-glow-b: 230 40 150; --z-glow-c: 0 160 200;
+
+  --campana-badge: rgb(var(--tm-boton));
+  --campana-acento: rgb(var(--z-fire));
+  --campana-nuevo: rgb(var(--z-star));
+  --campana-ico: rgb(var(--z-gold));
+}
+
+/* 2 · Detalles */
+html[data-evento="carnaval"] *::selection { background: rgb(var(--tm-boton)); color: rgb(var(--tm-on)); }
+/* Cabecera: el logo y el título brillan con los colores del evento */
+html[data-evento="carnaval"] .glow-logo { filter: drop-shadow(0 0 22px rgb(var(--tm-a) / .55)) drop-shadow(0 0 10px rgb(var(--tm-b) / .3)); }
+html[data-evento="carnaval"] .glow-text { text-shadow: 0 0 10px rgb(var(--tm-a) / .6), 0 0 26px rgb(var(--tm-b) / .25); }
+html[data-evento="carnaval"][data-theme="light"] .glow-text { text-shadow: 0 0 14px rgb(var(--tm-a) / .3); }
+html[data-evento="carnaval"] .photo { background: linear-gradient(135deg, var(--z-hero1), var(--z-bg)); }
+/* Etiqueta de promoción: el degradé del evento con un aro de otro color de luz */
+html[data-evento="carnaval"] .tag { background: linear-gradient(135deg, rgb(var(--tm-boton)), rgb(var(--tm-boton-hondo))); color: rgb(var(--tm-on));
+  box-shadow: 0 0 0 1px rgb(var(--tm-c) / .85), 0 0 14px rgb(var(--tm-a) / .5), 0 4px 14px rgba(0, 0, 0, .55); }
+/* Botón principal: al pasar el mouse brilla más */
+html[data-evento="carnaval"] .btn-fire { box-shadow: 0 4px 18px rgb(var(--tm-a) / .45), 0 0 0 1px rgb(var(--tm-c) / .55); }
+html[data-evento="carnaval"] .btn-fire:hover { box-shadow: 0 6px 26px rgb(var(--tm-a) / .7), 0 0 0 2px rgb(var(--tm-c) / .75); }
+/* Enlace destacado de la barra de secciones («Burgers»): lleva el degradé del botón, así que su letra es la del botón también cuando es el activo o tiene el mouse encima */
+html[data-evento="carnaval"] .nl.nl-hot { color: rgb(var(--tm-on)); }
+/* Tarjetas al pasar el mouse */
+html[data-evento="carnaval"] .menu-card:hover { box-shadow: 0 10px 28px -8px rgb(var(--tm-a) / .5), 0 0 18px -4px rgb(var(--tm-b) / .4); }
+/* Controles con relleno del acento claro (modo oscuro): llevan tinta oscura para leerse */
+html[data-evento="carnaval"]:not([data-theme="light"]) #avatarEdit { color: rgb(var(--tm-tinta)); }
+html[data-evento="carnaval"]:not([data-theme="light"]) #accBtn.\!text-white { color: rgb(var(--tm-tinta)) !important; }
+/* Contador del carrito: en claro el «dorado» del evento es profundo, así que va con letra blanca */
+html[data-evento="carnaval"][data-theme="light"] #badge { color: #fff; }
+/* Puntos Z: las barras del medidor y de recompensas van de un color de luz al otro */
+html[data-evento="carnaval"] :is(.z-meter-fill, .bar-fill) { background-image: linear-gradient(90deg, rgb(var(--tm-a)), rgb(var(--tm-b))); }
+html[data-evento="carnaval"] .z-meter-fill { box-shadow: 0 0 10px rgb(var(--tm-a) / .5); }
+html[data-evento="carnaval"]:not([data-theme="light"]) .price-tag { text-shadow: 0 0 14px rgb(var(--tm-a) / .4); }
+/* Campanita: cuando hay avisos nuevos, un brillo del color del evento */
+html[data-evento="carnaval"] .campana.tiene-avisos { box-shadow: 0 0 12px rgb(var(--tm-a) / .55); }
+
+/* 3 · Emojis en los títulos (reemplazan al ícono de siempre, que se esconde mientras dura el evento) */
+html[data-evento="carnaval"] :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle) > svg.ico { display: none; }
+html[data-evento="carnaval"] :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle)::before {
+  display: inline-block; margin-right: .4em; font-size: .8em; line-height: 1; vertical-align: .04em; text-shadow: none; }
+html[data-evento="carnaval"]:not([data-theme="light"]) :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle) { text-shadow: 0 0 20px rgb(var(--tm-a) / .4); }
+html[data-evento="carnaval"] #burgers h2::before   { content: "🍔"; content: "🍔" / ""; }
+html[data-evento="carnaval"] #combos h2::before    { content: "🎭"; content: "🎭" / ""; }
+html[data-evento="carnaval"] #milanesas h2::before { content: "🥩"; content: "🥩" / ""; }
+html[data-evento="carnaval"] #pizzetas h2::before  { content: "🍕"; content: "🍕" / ""; }
+html[data-evento="carnaval"] #reclutas h2::before  { content: "🤹"; content: "🤹" / ""; }
+html[data-evento="carnaval"] #minutas h2::before   { content: "🍟"; content: "🍟" / ""; }
+html[data-evento="carnaval"] #bebidas h2::before   { content: "🧃"; content: "🧃" / ""; }
+html[data-evento="carnaval"] #info h2::before      { content: "🎶"; content: "🎶" / ""; }
+html[data-evento="carnaval"] #cartTitle::before     { content: "🎊"; content: "🎊" / ""; }
+html[data-evento="carnaval"] #avisosTitle::before   { content: "📣"; content: "📣" / ""; }
+html[data-evento="carnaval"] #accountTitle::before  { content: "🎭"; content: "🎭" / ""; }
+html[data-evento="carnaval"] #loginTitle::before    { content: "🎭"; content: "🎭" / ""; }
+html[data-evento="carnaval"] #registerTitle::before { content: "🥁"; content: "🥁" / ""; }
+/* «Mi cuenta»: títulos de las secciones (el del historial no tiene id: se lo encuentra por el bloque que le sigue) */
+html[data-evento="carnaval"] :is(#misionesZ, #zRewardsBox) > h3::before { margin-right: .35em; font-size: .85em; }
+html[data-evento="carnaval"] #misionesZ > h3::before   { content: "🎯"; content: "🎯" / ""; }
+html[data-evento="carnaval"] #zRewardsBox > h3::before { content: "🎖️"; content: "🎖️" / ""; }
+html[data-evento="carnaval"] h3:has(+ #orderHistory)::before { content: "🎉"; content: "🎉" / ""; margin-right: .35em; font-size: .85em; }   /* :has() va en regla aparte: si un navegador viejo no la entiende, solo se pierde este emoji */
+
+/* 4 · Cabecera: tubo de luz en el borde de arriba y las brasas de siempre pintadas con los colores del evento (el decorado lo arma event-manager.js) */
+html[data-evento="carnaval"] header { border-bottom-color: rgb(var(--tm-a) / .7); }
+html[data-evento="carnaval"] header::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px; pointer-events: none;
+  background: linear-gradient(90deg, rgb(var(--tm-c)), rgb(var(--tm-a)), rgb(var(--tm-b)), rgb(var(--tm-a)), rgb(var(--tm-c)));
+  box-shadow: 0 0 12px 1px rgb(var(--tm-a) / .8); }
+@keyframes parpadeo-carnaval { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-evento="carnaval"] header::before { animation: parpadeo-carnaval 2.8s ease-in-out infinite; }
+}
+html[data-evento="carnaval"] .ember { background: rgb(var(--tm-a)); box-shadow: 0 0 8px 2px rgb(var(--tm-a) / .75); }
+html[data-evento="carnaval"] .ember:nth-child(3n) { background: rgb(var(--tm-c)); box-shadow: 0 0 8px 2px rgb(var(--tm-c) / .7); }
+html[data-evento="carnaval"] .ember:nth-child(3n+1) { background: rgb(var(--tm-b)); box-shadow: 0 0 8px 2px rgb(var(--tm-b) / .7); }
+
+/* 5 · Paneles laterales (Carrito y Avisos): borde y halo del evento solo con el panel ABIERTO (cerrado, inert, espera fuera de pantalla y su sombra se asomaría por el borde derecho) */
+html[data-evento="carnaval"] :is(#cart, #avisos) { border-left-color: rgb(var(--tm-a) / .65); }
+html[data-evento="carnaval"] :is(#cart, #avisos):not([inert]) { box-shadow: -16px 0 44px -18px rgb(var(--tm-a) / .6), 0 25px 50px -12px rgba(0, 0, 0, .55); }
+html[data-evento="carnaval"][data-theme="light"] :is(#cart, #avisos):not([inert]) { box-shadow: -16px 0 40px -18px rgb(var(--tm-a) / .4), 0 25px 50px -12px rgba(0, 0, 0, .25); }
+html[data-evento="carnaval"] :is(.safe-cart-top, .safe-avisos-top) { border-bottom-color: rgb(var(--tm-a) / .55); }
+html[data-evento="carnaval"] .safe-cart-bottom { border-top-color: rgb(var(--tm-a) / .55); }
+
+/* 6 · Adornos de la temporada: la tira de adornos en el borde de arriba de cada tarjeta y del pie, un destello que titila al lado de cada título y el brillo que cruza el botón principal (solo CSS: sin clics ni cambios de tamaño) */
+html[data-evento="carnaval"] { --tm-tira: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 26' width='88' height='26'%3E%3Cpath d='M0 2Q11 6 22 2Q33 6 44 2Q55 6 66 2Q77 6 88 2' fill='none' stroke='%237a6a8a' stroke-width='1'/%3E%3Cpath d='M2.5 3.1Q11 6.2 19.5 3.1L11 22Z' fill='%23ffd23d'/%3E%3Cpath d='M2.5 3.1Q11 6.2 19.5 3.1L11 22Z' fill='none' stroke='%23fff' stroke-opacity='.4' stroke-width='.6'/%3E%3Cpath d='M24.5 3.1Q33 6.2 41.5 3.1L33 22Z' fill='%23ff3fa4'/%3E%3Cpath d='M24.5 3.1Q33 6.2 41.5 3.1L33 22Z' fill='none' stroke='%23fff' stroke-opacity='.4' stroke-width='.6'/%3E%3Cpath d='M46.5 3.1Q55 6.2 63.5 3.1L55 22Z' fill='%232fd08a'/%3E%3Cpath d='M46.5 3.1Q55 6.2 63.5 3.1L55 22Z' fill='none' stroke='%23fff' stroke-opacity='.4' stroke-width='.6'/%3E%3Cpath d='M68.5 3.1Q77 6.2 85.5 3.1L77 22Z' fill='%233cc8ff'/%3E%3Cpath d='M68.5 3.1Q77 6.2 85.5 3.1L77 22Z' fill='none' stroke='%23fff' stroke-opacity='.4' stroke-width='.6'/%3E%3C/svg%3E"); --tm-tira-w: 66px; --tm-tira-h: 19.5px; }
+html[data-evento="carnaval"] .menu-card { position: relative; }
+html[data-evento="carnaval"] .menu-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: var(--tm-tira-h); pointer-events: none; border-radius: inherit;
+  background: var(--tm-tira) repeat-x 0 0 / var(--tm-tira-w) var(--tm-tira-h); }
+html[data-evento="carnaval"] footer { position: relative; }
+html[data-evento="carnaval"] footer::before { content: ""; position: absolute; top: -1px; left: 0; right: 0; height: var(--tm-tira-h); pointer-events: none; background: var(--tm-tira) repeat-x 0 0 / var(--tm-tira-w) var(--tm-tira-h); }
+html[data-evento="carnaval"] section[data-t] h2 { position: relative; }
+html[data-evento="carnaval"] section[data-t] h2::after { content: ""; position: absolute; left: calc(50% - .25em); top: -.5em; width: .5em; height: .5em; pointer-events: none; background: rgb(var(--tm-a)); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }   /* corona del título: centrada arriba, fuera del flujo (no le quita lugar ni lo parte en dos líneas) y en el hueco de 56 px que ya hay entre secciones */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-evento="carnaval"] section[data-t] h2::after { animation: tm-titila 2.6s cubic-bezier(.42, 0, .58, 1) infinite alternate; }
+  html[data-evento="carnaval"] .btn-fire { background-image: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / .42) 50%, transparent 62%), linear-gradient(135deg, rgb(var(--z-btn-a)), rgb(var(--z-btn-b)));
+    background-size: 260% 100%, 100% 100%; background-repeat: no-repeat; background-position: 160% 0, 0 0; animation: tm-brillo 6.5s linear infinite; }
+}
+
+/* ═════════════════ TEMPORADA 2026-2027 · fin ═════════════════ */
+
+/* ═════════════════ PLANTILLA · EVENTO NUEVO (Pascua, Día de la Madre, Halloween…) ═════════════════
+   El próximo evento se suma con DOS pasos, sin tocar ninguna lógica: (1) una sección como esta en este archivo y (2) una línea con su nombre y sus días en el CALENDARIO de
+   event-manager.js (o, para dejarlo fijo todos los días, cambiar activeEvent ahí). Así se armaron Año Nuevo, Reyes, Verano y Carnaval: mirá sus secciones de arriba.
    Cómo usarla:
      1. Copiá las líneas que están entre las flechas ▼ y ▲, pegalas ARRIBA de este comentario (debajo de la sección de Navidad) y cambiá NOMBRE por el
-        nombre del evento: en minúsculas, sin espacios ni tildes (verano, pascua…). Es el mismo nombre que va en activeEvent.
+        nombre del evento: en minúsculas, sin espacios ni tildes (pascua, madre…). Es el mismo nombre que va en el CALENDARIO.
      2. --evento-nombre y --evento-emoji son lo que dice el interruptor de «Mi cuenta» («☀️ Tema de Verano»): escribí el emoji tal cual, entre comillas.
      3. Poné los colores del evento. Los que trae la plantilla son los de siempre de Z18: lo que no cambies queda igual (pegada tal cual no cambia ningún color).
         · Los acentos son canales RGB separados por espacios («255 85 0»), no #hex ni rgb(): así andan los degradés y las transparencias. Fondos y bordes, en #hex.
