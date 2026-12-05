@@ -22,7 +22,7 @@
      · El interruptor general manda: con «null» (apagado) tampoco se prende el del calendario. Una línea mal escrita se ignora y la web sigue como si no existiera.
      · Se mira al cargar la página: quien la tenga abierta a medianoche ve el cambio al recargarla.
    ► VER UN TEMA ANTES DE SU FECHA: agregá «?evento=nombre» al final de la dirección de la web (por ejemplo z18-web.vercel.app/?evento=anionuevo) y esa pantalla muestra ese tema
-     aunque no sea su fecha. Vale solo para esa visita (no se guarda y no cambia nada para nadie más). Los nombres son los del CALENDARIO (estreno, navidad, anionuevo, reyes, verano,
+     aunque no sea su fecha. Vale solo para esa visita (no se guarda y no cambia nada para nadie más). Los nombres son los del CALENDARIO (estreno, navidad, nochebuena, anionuevo, reyes, verano,
      carnaval); uno que no esté ahí se ignora, y con el interruptor general apagado (null) tampoco funciona.
    ► ELECCIÓN DEL CLIENTE: con un evento en curso, «Mi cuenta» muestra un interruptor («Tema de Navidad») para que cada cliente lo prenda o apague.
      Su decisión queda en localStorage (clave z18_evento_off = nombre del evento apagado) y se respeta al recargar; solo vale para ESE evento
@@ -87,7 +87,9 @@ const activeEvent = 'calendario';
      El nombre tiene que ser el de un evento que exista (una sección de styles.css y/o una entrada de EVENTS más abajo). */
   const CALENDARIO = [
     { evento: 'estreno',   desde: '2026-11-19', hasta: '2026-11-25' },    // semana del estreno (Edición Neón): jueves 19 a miércoles 25 de noviembre de 2026
-    { evento: 'navidad',   desde: '2026-11-26', hasta: '2026-12-26' },    // Navidad: del jueves 26 de noviembre al sábado 26 de diciembre
+    { evento: 'navidad',   desde: '2026-11-26', hasta: '2026-12-23' },    // Navidad: del jueves 26 de noviembre al miércoles 23 de diciembre…
+    { evento: 'nochebuena', desde: '2026-12-24', hasta: '2026-12-24' },   // Nochebuena: el jueves 24 de diciembre, el día entero (cuenta regresiva hasta las 00:00, campanadas y brindis)
+    { evento: 'navidad',   desde: '2026-12-25', hasta: '2026-12-26' },    // …y otra vez Navidad el viernes 25 y el sábado 26
     { evento: 'anionuevo', desde: '2026-12-27', hasta: '2027-01-02' },    // Año Nuevo: del domingo 27 de diciembre al sábado 2 de enero
     { evento: 'reyes',     desde: '2027-01-03', hasta: '2027-01-06' },    // Reyes: del domingo 3 al miércoles 6 de enero
     { evento: 'verano',    desde: '2027-01-07', hasta: '2027-01-21' },    // Verano: del jueves 7 al jueves 21 de enero…
@@ -407,6 +409,130 @@ const activeEvent = 'calendario';
         sello.textContent = EVENTS.estreno.sello;
         capa.appendChild(sello);
         ctx.add(capa, ctx.header, true);                                            // al principio de la cabecera: queda detrás del logo y los textos
+      }
+    },
+
+    /* ── Nochebuena 🌙 (ver CALENDARIO) ──
+       La noche del 24 de diciembre. Cielo azul profundo con estrellas que centellean y luciérnagas, un pueblito con las ventanas encendidas y arbolitos de luces, fuegos artificiales de lejos,
+       guirnalda de focos, un brillo sobre la estrella del árbol del logo y un halo sobre su luna. Cuenta regresiva hasta las 00:00 del 25: a la medianoche suenan las doce campanadas,
+       hay brindis de fuegos y el cartel dice «¡Feliz Navidad!». De vez en cuando Papá Noel cruza volando frente a una luna enorme (ver «santaLuna», más abajo).
+       Los fuegos artificiales son los de Año Nuevo (mismas listas: cada fuego es un cohete y un estallido, fáciles de tocar). Paleta y emojis en styles.css, sección «EVENTO · NOCHEBUENA». */
+    nochebuena: {
+      nombre: 'Nochebuena',
+      emoji: '🌙',                                    // lo muestra el interruptor de «Mi cuenta»: «🌙 Tema de Nochebuena»
+      sello: '🎄 Feliz Nochebuena',                   // el texto de la etiqueta inclinada de la cabecera (cambialo acá)
+      logo: 'logo-nochebuena.webp',                   // el logo del evento: en la RAÍZ del repositorio, junto a logo.webp (si el archivo falta, quedan los logos de siempre)
+      logoEn: LOGOS_EN,
+      css: CSS_CAPA + `
+        /* Cielo: tres resplandores (menta arriba, oro abajo al centro y rojo a la izquierda) que se apagan hacia abajo */
+        .z18-evt-cielo { height: 17rem; background: radial-gradient(ellipse 62% 66% at 50% 0%, rgb(var(--tm-c, 120 220 160) / .2), transparent 72%), radial-gradient(ellipse 46% 40% at 50% 100%, rgb(var(--tm-a, 255 196 92) / .2), transparent 72%),
+                                                   radial-gradient(ellipse 42% 62% at 4% 46%, rgb(var(--tm-b, 255 92 104) / .15), transparent 72%);
+                         -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+        .z18-evt-luz-a { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 24' width='96' height='24'%3E%3Cpath d='M0 3Q12 13 24 3Q36 13 48 3Q60 13 72 3Q84 13 96 3' fill='none' stroke='%23b58a3a' stroke-width='1.3'/%3E%3Ccircle cx='12' cy='14' r='8' fill='%23ff4d5a' opacity='.28'/%3E%3Crect x='10.7' y='7.4' width='2.6' height='3.4' rx='.6' fill='%235b4a22'/%3E%3Cellipse cx='12' cy='13.6' rx='3' ry='3.7' fill='%23ff4d5a'/%3E%3Ccircle cx='11' cy='12.5' r='.95' fill='%23fff' opacity='.75'/%3E%3Ccircle cx='60' cy='14' r='8' fill='%233ddc84' opacity='.28'/%3E%3Crect x='58.7' y='7.4' width='2.6' height='3.4' rx='.6' fill='%235b4a22'/%3E%3Cellipse cx='60' cy='13.6' rx='3' ry='3.7' fill='%233ddc84'/%3E%3Ccircle cx='59' cy='12.5' r='.95' fill='%23fff' opacity='.75'/%3E%3C/svg%3E"); }
+        .z18-evt-luz-b { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 24' width='96' height='24'%3E%3Cpath d='M0 3Q12 13 24 3Q36 13 48 3Q60 13 72 3Q84 13 96 3' fill='none' stroke='%23b58a3a' stroke-width='1.3'/%3E%3Ccircle cx='36' cy='14' r='8' fill='%23ffc845' opacity='.28'/%3E%3Crect x='34.7' y='7.4' width='2.6' height='3.4' rx='.6' fill='%235b4a22'/%3E%3Cellipse cx='36' cy='13.6' rx='3' ry='3.7' fill='%23ffc845'/%3E%3Ccircle cx='35' cy='12.5' r='.95' fill='%23fff' opacity='.75'/%3E%3Ccircle cx='84' cy='14' r='8' fill='%23ffd98a' opacity='.28'/%3E%3Crect x='82.7' y='7.4' width='2.6' height='3.4' rx='.6' fill='%235b4a22'/%3E%3Cellipse cx='84' cy='13.6' rx='3' ry='3.7' fill='%23ffd98a'/%3E%3Ccircle cx='83' cy='12.5' r='.95' fill='%23fff' opacity='.75'/%3E%3C/svg%3E"); }
+        /* Estrellitas del cielo: puntos de luz que centellean (blancas, doradas y verde menta) */
+        .z18-evt-estr { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%; background: rgb(var(--k)); opacity: .2;
+                        box-shadow: 0 0 .4rem rgb(var(--k) / .9); animation: z18-evt-centella var(--t) cubic-bezier(.42, 0, .58, 1) infinite alternate; animation-delay: var(--w); }
+        /* Luciérnagas: motas de luz tibia que aparecen, vagan despacio y se apagan */
+        .z18-evt-luciernaga { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%; background: rgb(var(--k)); opacity: 0;
+                              box-shadow: 0 0 .5rem .12rem rgb(var(--k) / .7); animation: z18-evt-vaga var(--t) cubic-bezier(.45, 0, .55, 1) infinite; animation-delay: var(--w); }
+        @keyframes z18-evt-vaga {
+          0% { opacity: 0; transform: translate(0, 0); }
+          12% { opacity: .95; }
+          35% { transform: translate(calc(var(--dx) * .7), calc(var(--dy) * -.6)); }
+          50% { opacity: .35; }
+          65% { opacity: .95; transform: translate(var(--dx), var(--dy)); }
+          88% { opacity: .9; }
+          100% { opacity: 0; transform: translate(calc(var(--dx) * .3), calc(var(--dy) * 1.4)); }
+        }
+        /* El pueblito: casas, una iglesia y arbolitos recortados en el pie de la zona (la silueta es una máscara: su color es --tm-aldea). Dos capas de ventanas y luces titilan por turnos */
+        .z18-evt-aldea { position: absolute; left: 0; right: 0; bottom: 0; height: 4rem; --aldea-casas: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 64' width='640' height='64'%3E%3Cg fill='%23000'%3E%3Crect x='201' y='23' width='38' height='34'/%3E%3Cpath d='M198 23.6L220 9L242 23.6Z'/%3E%3Crect x='208.3' y='10.4' width='5.2' height='12.6'/%3E%3Crect x='185.4' y='52' width='3.2' height='5'/%3E%3Cpath d='M175 54L187 36L199 54Z'/%3E%3Cpath d='M177.4 43.2L187 25.2L196.6 43.2Z'/%3E%3Cpath d='M179.8 32.4L187 14.4L194.2 32.4Z'/%3E%3Crect x='130' y='32' width='40' height='25'/%3E%3Cpath d='M127 32.6L150 20L173 32.6Z'/%3E%3Crect x='157' y='21.2' width='5.2' height='10.8'/%3E%3Crect x='116.4' y='52' width='3.2' height='5'/%3E%3Cpath d='M109 54L118 40.5L127 54Z'/%3E%3Cpath d='M110.8 45.9L118 32.4L125.2 45.9Z'/%3E%3Cpath d='M112.6 37.8L118 24.3L123.4 37.8Z'/%3E%3Crect x='54' y='35' width='28' height='22'/%3E%3Cpath d='M51 35.5L68 24L85 35.5Z'/%3E%3Crect x='79' y='17' width='15' height='40'/%3E%3Cpath d='M77 17.5L86.5 2L96 17.5Z'/%3E%3Crect x='86' y='-3' width='1.1' height='6'/%3E%3Crect x='84.3' y='-1' width='4.5' height='1.1'/%3E%3Crect x='30.4' y='52' width='3.2' height='5'/%3E%3Cpath d='M21 54L32 37.8L43 54Z'/%3E%3Cpath d='M23.2 44.3L32 28.1L40.8 44.3Z'/%3E%3Cpath d='M25.4 34.6L32 18.4L38.6 34.6Z'/%3E%3Crect x='415.4' y='52' width='3.2' height='5'/%3E%3Cpath d='M406 54L417 37.8L428 54Z'/%3E%3Cpath d='M408.2 44.3L417 28.1L425.8 44.3Z'/%3E%3Cpath d='M410.4 34.6L417 18.4L423.6 34.6Z'/%3E%3Crect x='437.4' y='52' width='3.2' height='5'/%3E%3Cpath d='M429.5 54L439 40.5L448.5 54Z'/%3E%3Cpath d='M431.4 45.9L439 32.4L446.6 45.9Z'/%3E%3Cpath d='M433.3 37.8L439 24.3L444.7 37.8Z'/%3E%3Crect x='456' y='32' width='40' height='25'/%3E%3Cpath d='M453 32.6L476 20L499 32.6Z'/%3E%3Crect x='463.8' y='21.2' width='5.2' height='10.8'/%3E%3Crect x='508.4' y='52' width='3.2' height='5'/%3E%3Cpath d='M500 54L510 39.1L520 54Z'/%3E%3Cpath d='M502 45.1L510 30.2L518 45.1Z'/%3E%3Cpath d='M504 36.2L510 21.3L516 36.2Z'/%3E%3Crect x='525' y='25' width='42' height='32'/%3E%3Cpath d='M522 25.6L546 10L570 25.6Z'/%3E%3Crect x='553.5' y='11.5' width='5.2' height='13.5'/%3E%3Crect x='582.4' y='52' width='3.2' height='5'/%3E%3Cpath d='M573 54L584 36.9L595 54Z'/%3E%3Cpath d='M575.2 43.7L584 26.6L592.8 43.7Z'/%3E%3Cpath d='M577.4 33.5L584 16.4L590.6 33.5Z'/%3E%3Crect x='604' y='36' width='26' height='21'/%3E%3Cpath d='M601 36.6L617 26L633 36.6Z'/%3E%3Crect x='620.6' y='27' width='5.2' height='9'/%3E%3Crect x='0' y='57' width='640' height='7'/%3E%3C/g%3E%3C/svg%3E"); }
+        @media (min-width: 640px) { .z18-evt-aldea { height: 5rem; } }
+        .z18-evt-casas, .z18-evt-vent { position: absolute; inset: 0; background-repeat: repeat-x; background-position: 50% 100%; background-size: auto 100%; }
+        .z18-evt-casas { background-color: rgb(var(--tm-aldea, 7 10 31) / var(--tm-aldea-a, 1)); -webkit-mask-image: var(--aldea-casas); mask-image: var(--aldea-casas);
+                         -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 50% 100%; mask-position: 50% 100%; -webkit-mask-size: auto 100%; mask-size: auto 100%; }
+        .z18-evt-vent { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 64' width='640' height='64'%3E%3Ccircle cx='223.8' cy='32.5' r='6.6' fill='%23ffc65a' opacity='.17'/%3E%3Crect x='220.3' y='29' width='7' height='7' rx='1.3' fill='%23ffc65a' stroke='%23ffe6a6' stroke-width='1'/%3E%3Cpath d='M223.8 29V36M220.3 32.5H227.3' stroke='%23c47a1c' stroke-width='.6' opacity='.7'/%3E%3Ccircle cx='180.8' cy='46.8' r='4.2' fill='%23fff1c2' opacity='.24'/%3E%3Ccircle cx='180.8' cy='46.8' r='1.9' fill='%23fff1c2'/%3E%3Ccircle cx='190.8' cy='46.8' r='4.2' fill='%235aa8ff' opacity='.24'/%3E%3Ccircle cx='190.8' cy='46.8' r='1.9' fill='%235aa8ff'/%3E%3Ccircle cx='188.8' cy='38.4' r='4.2' fill='%234fe39a' opacity='.24'/%3E%3Ccircle cx='188.8' cy='38.4' r='1.9' fill='%234fe39a'/%3E%3Ccircle cx='190.4' cy='26.4' r='4.2' fill='%23ffc447' opacity='.24'/%3E%3Ccircle cx='190.4' cy='26.4' r='1.9' fill='%23ffc447'/%3E%3Ccircle cx='140.4' cy='44' r='6.6' fill='%23ffc65a' opacity='.17'/%3E%3Crect x='136.9' y='40.5' width='7' height='7' rx='1.3' fill='%23ffc65a' stroke='%23ffe6a6' stroke-width='1'/%3E%3Cpath d='M140.4 40.5V47.5M136.9 44H143.9' stroke='%23c47a1c' stroke-width='.6' opacity='.7'/%3E%3Ccircle cx='122' cy='50.4' r='4.2' fill='%23ff5a64' opacity='.24'/%3E%3Ccircle cx='122' cy='50.4' r='1.9' fill='%23ff5a64'/%3E%3Ccircle cx='119' cy='42.3' r='4.2' fill='%23fff1c2' opacity='.24'/%3E%3Ccircle cx='119' cy='42.3' r='1.9' fill='%23fff1c2'/%3E%3Ccircle cx='120.9' cy='33.3' r='4.2' fill='%235aa8ff' opacity='.24'/%3E%3Ccircle cx='120.9' cy='33.3' r='1.9' fill='%235aa8ff'/%3E%3Ccircle cx='62' cy='46' r='7.6' fill='%23ffc65a' opacity='.17'/%3E%3Crect x='59.5' y='42' width='5' height='8' rx='1.3' fill='%23ffc65a' stroke='%23ffe6a6' stroke-width='1'/%3E%3Cpath d='M62 42V50M59.5 46H64.5' stroke='%23c47a1c' stroke-width='.6' opacity='.7'/%3E%3Ccircle cx='86.5' cy='27.5' r='6.6' fill='%23ffc65a' opacity='.17'/%3E%3Crect x='83.5' y='24' width='6' height='7' rx='1.3' fill='%23ffc65a' stroke='%23ffe6a6' stroke-width='1'/%3E%3Cpath d='M86.5 24V31M83.5 27.5H89.5' stroke='%23c47a1c' stroke-width='.6' opacity='.7'/%3E%3Ccircle cx='33.2' cy='49.7' r='4.2' fill='%234fe39a' opacity='.24'/%3E%3Ccircle cx='33.2' cy='49.7' r='1.9' fill='%234fe39a'/%3E%3Ccircle cx='30.5' cy='37.8' r='4.2' fill='%23ffc447' opacity='.24'/%3E%3Ccircle cx='30.5' cy='37.8' r='1.9' fill='%23ffc447'/%3E%3Ccircle cx='28.8' cy='27' r='4.2' fill='%23ff5a64' opacity='.24'/%3E%3Ccircle cx='28.8' cy='27' r='1.9' fill='%23ff5a64'/%3E%3Ccircle cx='411.3' cy='47.5' r='4.2' fill='%23fff1c2' opacity='.24'/%3E%3Ccircle cx='411.3' cy='47.5' r='1.9' fill='%23fff1c2'/%3E%3Ccircle cx='420.3' cy='47.5' r='4.2' fill='%235aa8ff' opacity='.24'/%3E%3Ccircle cx='420.3' cy='47.5' r='1.9' fill='%235aa8ff'/%3E%3Ccircle cx='418.5' cy='40' r='4.2' fill='%234fe39a' opacity='.24'/%3E%3Ccircle cx='418.5' cy='40' r='1.9' fill='%234fe39a'/%3E%3Ccircle cx='420.2' cy='29.2' r='4.2' fill='%23ffc447' opacity='.24'/%3E%3Ccircle cx='420.2' cy='29.2' r='1.9' fill='%23ffc447'/%3E%3Ccircle cx='443.1' cy='50.4' r='4.2' fill='%23ff5a64' opacity='.24'/%3E%3Ccircle cx='443.1' cy='50.4' r='1.9' fill='%23ff5a64'/%3E%3Ccircle cx='440.2' cy='42.3' r='4.2' fill='%23fff1c2' opacity='.24'/%3E%3Ccircle cx='440.2' cy='42.3' r='1.9' fill='%23fff1c2'/%3E%3Ccircle cx='442' cy='33.3' r='4.2' fill='%235aa8ff' opacity='.24'/%3E%3Ccircle cx='442' cy='33.3' r='1.9' fill='%235aa8ff'/%3E%3Ccircle cx='485.6' cy='44' r='6.6' fill='%23ffc65a' opacity='.17'/%3E%3Crect x='482.1' y='40.5' width='7' height='7' rx='1.3' fill='%23ffc65a' stroke='%23ffe6a6' stroke-width='1'/%3E%3Cpath d='M485.6 40.5V47.5M482.1 44H489.1' stroke='%23c47a1c' stroke-width='.6' opacity='.7'/%3E%3Ccircle cx='511.2' cy='50' r='4.2' fill='%234fe39a' opacity='.24'/%3E%3Ccircle cx='511.2' cy='50' r='1.9' fill='%234fe39a'/%3E%3Ccircle cx='508.7' cy='39.2' r='4.2' fill='%23ffc447' opacity='.24'/%3E%3Ccircle cx='508.7' cy='39.2' r='1.9' fill='%23ffc447'/%3E%3Ccircle cx='506.9' cy='29.2' r='4.2' fill='%23ff5a64' opacity='.24'/%3E%3Ccircle cx='506.9' cy='29.2' r='1.9' fill='%23ff5a64'/%3E%3Ccircle cx='550.2' cy='46.1' r='6.6' fill='%23ffc65a' opacity='.17'/%3E%3Crect x='546.7' y='42.6' width='7' height='7' rx='1.3' fill='%23ffc65a' stroke='%23ffe6a6' stroke-width='1'/%3E%3Cpath d='M550.2 42.6V49.6M546.7 46.1H553.7' stroke='%23c47a1c' stroke-width='.6' opacity='.7'/%3E%3Ccircle cx='578.3' cy='47.2' r='4.2' fill='%23fff1c2' opacity='.24'/%3E%3Ccircle cx='578.3' cy='47.2' r='1.9' fill='%23fff1c2'/%3E%3Ccircle cx='587.3' cy='47.2' r='4.2' fill='%235aa8ff' opacity='.24'/%3E%3Ccircle cx='587.3' cy='47.2' r='1.9' fill='%235aa8ff'/%3E%3Ccircle cx='585.5' cy='39.2' r='4.2' fill='%234fe39a' opacity='.24'/%3E%3Ccircle cx='585.5' cy='39.2' r='1.9' fill='%234fe39a'/%3E%3Ccircle cx='587.2' cy='27.8' r='4.2' fill='%23ffc447' opacity='.24'/%3E%3Ccircle cx='587.2' cy='27.8' r='1.9' fill='%23ffc447'/%3E%3C/svg%3E"); animation: z18-evt-parpadea 3.6s cubic-bezier(.42, 0, .58, 1) infinite alternate; }
+        .z18-evt-vent-b { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 64' width='640' height='64'%3E%3Ccircle cx='223.8' cy='45.2' r='6.6' fill='%23ffc65a' opacity='.17'/%3E%3Crect x='220.3' y='41.7' width='7' height='7' rx='1.3' fill='%23ffc65a' stroke='%23ffe6a6' stroke-width='1'/%3E%3Cpath d='M223.8 41.7V48.7M220.3 45.2H227.3' stroke='%23c47a1c' stroke-width='.6' opacity='.7'/%3E%3Ccircle cx='188.2' cy='49.2' r='4.2' fill='%23ffc447' opacity='.24'/%3E%3Ccircle cx='188.2' cy='49.2' r='1.9' fill='%23ffc447'/%3E%3Ccircle cx='185.2' cy='36' r='4.2' fill='%23ff5a64' opacity='.24'/%3E%3Ccircle cx='185.2' cy='36' r='1.9' fill='%23ff5a64'/%3E%3Ccircle cx='183.6' cy='24' r='4.2' fill='%23fff1c2' opacity='.24'/%3E%3Ccircle cx='183.6' cy='24' r='1.9' fill='%23fff1c2'/%3E%3Ccircle cx='159.6' cy='44' r='6.6' fill='%23ffc65a' opacity='.17'/%3E%3Crect x='156.1' y='40.5' width='7' height='7' rx='1.3' fill='%23ffc65a' stroke='%23ffe6a6' stroke-width='1'/%3E%3Cpath d='M159.6 40.5V47.5M156.1 44H163.1' stroke='%23c47a1c' stroke-width='.6' opacity='.7'/%3E%3Ccircle cx='114' cy='48.6' r='4.2' fill='%235aa8ff' opacity='.24'/%3E%3Ccircle cx='114' cy='48.6' r='1.9' fill='%235aa8ff'/%3E%3Ccircle cx='117' cy='40.5' r='4.2' fill='%234fe39a' opacity='.24'/%3E%3Ccircle cx='117' cy='40.5' r='1.9' fill='%234fe39a'/%3E%3Ccircle cx='115.1' cy='31.5' r='4.2' fill='%23ffc447' opacity='.24'/%3E%3Ccircle cx='115.1' cy='31.5' r='1.9' fill='%23ffc447'/%3E%3Ccircle cx='73' cy='46' r='7.6' fill='%23ffc65a' opacity='.17'/%3E%3Crect x='70.5' y='42' width='5' height='8' rx='1.3' fill='%23ffc65a' stroke='%23ffe6a6' stroke-width='1'/%3E%3Cpath d='M73 42V50M70.5 46H75.5' stroke='%23c47a1c' stroke-width='.6' opacity='.7'/%3E%3Ccircle cx='26.3' cy='47.5' r='4.2' fill='%23ff5a64' opacity='.24'/%3E%3Ccircle cx='26.3' cy='47.5' r='1.9' fill='%23ff5a64'/%3E%3Ccircle cx='35.3' cy='47.5' r='4.2' fill='%23fff1c2' opacity='.24'/%3E%3Ccircle cx='35.3' cy='47.5' r='1.9' fill='%23fff1c2'/%3E%3Ccircle cx='33.5' cy='40' r='4.2' fill='%235aa8ff' opacity='.24'/%3E%3Ccircle cx='33.5' cy='40' r='1.9' fill='%235aa8ff'/%3E%3Ccircle cx='35.2' cy='29.2' r='4.2' fill='%234fe39a' opacity='.24'/%3E%3Ccircle cx='35.2' cy='29.2' r='1.9' fill='%234fe39a'/%3E%3Ccircle cx='418.2' cy='49.7' r='4.2' fill='%23ffc447' opacity='.24'/%3E%3Ccircle cx='418.2' cy='49.7' r='1.9' fill='%23ffc447'/%3E%3Ccircle cx='415.5' cy='37.8' r='4.2' fill='%23ff5a64' opacity='.24'/%3E%3Ccircle cx='415.5' cy='37.8' r='1.9' fill='%23ff5a64'/%3E%3Ccircle cx='413.8' cy='27' r='4.2' fill='%23fff1c2' opacity='.24'/%3E%3Ccircle cx='413.8' cy='27' r='1.9' fill='%23fff1c2'/%3E%3Ccircle cx='434.9' cy='48.6' r='4.2' fill='%235aa8ff' opacity='.24'/%3E%3Ccircle cx='434.9' cy='48.6' r='1.9' fill='%235aa8ff'/%3E%3Ccircle cx='437.8' cy='40.5' r='4.2' fill='%234fe39a' opacity='.24'/%3E%3Ccircle cx='437.8' cy='40.5' r='1.9' fill='%234fe39a'/%3E%3Ccircle cx='436' cy='31.5' r='4.2' fill='%23ffc447' opacity='.24'/%3E%3Ccircle cx='436' cy='31.5' r='1.9' fill='%23ffc447'/%3E%3Ccircle cx='466.4' cy='44' r='6.6' fill='%23ffc65a' opacity='.17'/%3E%3Crect x='462.9' y='40.5' width='7' height='7' rx='1.3' fill='%23ffc65a' stroke='%23ffe6a6' stroke-width='1'/%3E%3Cpath d='M466.4 40.5V47.5M462.9 44H469.9' stroke='%23c47a1c' stroke-width='.6' opacity='.7'/%3E%3Ccircle cx='504.7' cy='48.1' r='4.2' fill='%23ff5a64' opacity='.24'/%3E%3Ccircle cx='504.7' cy='48.1' r='1.9' fill='%23ff5a64'/%3E%3Ccircle cx='512.9' cy='48.1' r='4.2' fill='%23fff1c2' opacity='.24'/%3E%3Ccircle cx='512.9' cy='48.1' r='1.9' fill='%23fff1c2'/%3E%3Ccircle cx='511.3' cy='41.1' r='4.2' fill='%235aa8ff' opacity='.24'/%3E%3Ccircle cx='511.3' cy='41.1' r='1.9' fill='%235aa8ff'/%3E%3Ccircle cx='513.1' cy='31.2' r='4.2' fill='%234fe39a' opacity='.24'/%3E%3Ccircle cx='513.1' cy='31.2' r='1.9' fill='%234fe39a'/%3E%3Ccircle cx='550.2' cy='34.5' r='6.6' fill='%23ffc65a' opacity='.17'/%3E%3Crect x='546.7' y='31' width='7' height='7' rx='1.3' fill='%23ffc65a' stroke='%23ffe6a6' stroke-width='1'/%3E%3Cpath d='M550.2 31V38M546.7 34.5H553.7' stroke='%23c47a1c' stroke-width='.6' opacity='.7'/%3E%3Ccircle cx='585.2' cy='49.4' r='4.2' fill='%23ffc447' opacity='.24'/%3E%3Ccircle cx='585.2' cy='49.4' r='1.9' fill='%23ffc447'/%3E%3Ccircle cx='582.5' cy='36.9' r='4.2' fill='%23ff5a64' opacity='.24'/%3E%3Ccircle cx='582.5' cy='36.9' r='1.9' fill='%23ff5a64'/%3E%3Ccircle cx='580.8' cy='25.5' r='4.2' fill='%23fff1c2' opacity='.24'/%3E%3Ccircle cx='580.8' cy='25.5' r='1.9' fill='%23fff1c2'/%3E%3Ccircle cx='617' cy='46.6' r='6.6' fill='%23ffc65a' opacity='.17'/%3E%3Crect x='613.5' y='43.1' width='7' height='7' rx='1.3' fill='%23ffc65a' stroke='%23ffe6a6' stroke-width='1'/%3E%3Cpath d='M617 43.1V50.1M613.5 46.6H620.5' stroke='%23c47a1c' stroke-width='.6' opacity='.7'/%3E%3C/svg%3E"); animation-duration: 4.9s; animation-delay: -1.7s; }
+        /* Sobre el logo: el brillo de la estrella del árbol y un halo sobre su luna (las posiciones son % del dibujo) */
+        .z18-evt-flare { position: absolute; left: 19.6%; top: 15.8%; width: 2.6rem; height: 2.6rem; margin: -1.3rem 0 0 -1.3rem;
+                         background: radial-gradient(circle, #fff 0 8%, rgb(var(--tm-a, 255 196 92) / .55) 9% 24%, transparent 58%),
+                                     linear-gradient(90deg, transparent, #fff 50%, transparent) center / 100% 9% no-repeat,
+                                     linear-gradient(0deg, transparent, #fff 50%, transparent) center / 9% 100% no-repeat;
+                         animation: z18-evt-brilla 3.2s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
+        @keyframes z18-evt-brilla { from { opacity: .4; transform: scale(.7) rotate(0deg); } to { opacity: 1; transform: scale(1.15) rotate(18deg); } }
+        .z18-evt-luna { position: absolute; left: 81.3%; top: 24.7%; width: 33%; height: 33%; margin: -16.5% 0 0 -16.5%; border-radius: 50%;
+                        background: radial-gradient(circle, rgb(255 246 205 / .55) 0 14%, rgb(255 240 185 / .2) 32%, transparent 62%); animation: z18-evt-halo 5.5s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
+        @keyframes z18-evt-halo { from { opacity: .45; transform: scale(.85); } to { opacity: 1; transform: scale(1.12); } }
+        /* Fuegos artificiales: la estela del cohete sube hasta el punto del estallido (a los ~30 % del ciclo) y ahí se abre: cada chispa es una sombra de la mota del centro (la arma el JS) */
+        .z18-evt-estela { position: absolute; left: calc(50% + var(--dx)); top: var(--y); width: .14rem; height: 4.5rem; margin-left: -.07rem; border-radius: .1rem; opacity: 0;
+                          background: linear-gradient(to top, transparent, rgb(var(--k))); animation: z18-evt-sube var(--t) cubic-bezier(.3, .55, .45, 1) infinite; animation-delay: var(--w); }
+        .z18-evt-fw { position: absolute; left: calc(50% + var(--dx)); top: var(--y); width: .3rem; height: .3rem; margin: -.15rem 0 0 -.15rem; border-radius: 50%; background: rgb(var(--k)); opacity: 0; transform: scale(.06);
+                      filter: ${SOMBRA}(0 0 .35rem rgb(var(--k) / .95)); animation: z18-evt-estalla var(--t) linear infinite; animation-delay: var(--w); }
+        .z18-evt-fw-sauce { animation-name: z18-evt-sauce; }
+        /* Los rayos del estallido (peonia y anillo): una corona de rayitos finos que sale del centro; las chispas de las sombras quedan más afuera y siguen cayendo */
+        .z18-evt-fw-peonia::before, .z18-evt-fw-anillo::before { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--R) * 2); height: calc(var(--R) * 2); margin: calc(var(--R) * -1) 0 0 calc(var(--R) * -1);
+                      border-radius: 50%; background: repeating-conic-gradient(rgb(var(--k)) 0 2.2deg, transparent 2.2deg 13deg);
+                      -webkit-mask-image: radial-gradient(circle closest-side, transparent 34%, #000 44%, #000 74%, transparent 100%); mask-image: radial-gradient(circle closest-side, transparent 34%, #000 44%, #000 74%, transparent 100%); }
+        @keyframes z18-evt-sube { 0% { opacity: 0; transform: translateY(5.5rem); } 3% { opacity: .95; } 29% { opacity: .95; transform: translateY(0); } 32%, 100% { opacity: 0; transform: translateY(-.3rem); } }
+        @keyframes z18-evt-estalla {
+          0%, 29% { opacity: 0; transform: translateY(0) scale(.06); }
+          30% { opacity: 1; transform: translateY(0) scale(.06); animation-timing-function: cubic-bezier(.1, .75, .25, 1); }
+          52% { opacity: 1; transform: translateY(0) scale(1); animation-timing-function: cubic-bezier(.3, 0, .7, 1); }
+          80%, 100% { opacity: 0; transform: translateY(1rem) scale(1.04); }
+        }
+        @keyframes z18-evt-sauce {
+          0%, 29% { opacity: 0; transform: translateY(0) scale(.06); }
+          30% { opacity: 1; transform: translateY(0) scale(.06); animation-timing-function: cubic-bezier(.1, .75, .25, 1); }
+          46% { opacity: 1; transform: translateY(0) scale(1); animation-timing-function: cubic-bezier(.3, 0, .7, 1); }
+          92%, 100% { opacity: 0; transform: translateY(2.3rem) scale(1.02); }
+        }
+        /* Los de «lejos» (pantallas anchas) y los «extra» (la función de medianoche) se muestran solo cuando corresponde */
+        .z18-evt-lejos, .z18-evt-muylejos, .z18-evt-extra { display: none; }
+        @media (min-width: 640px) { .z18-evt-lejos { display: block; } }
+        @media (min-width: 1024px) { .z18-evt-muylejos { display: block; } }
+        .z18-evt-brindis .z18-evt-extra { display: block; }
+        .z18-evt-brindis .z18-evt-fw, .z18-evt-brindis .z18-evt-estela { animation-duration: calc(var(--t) * .72); }
+        @media (prefers-reduced-motion: reduce) {
+          .z18-evt-fw { animation: none; opacity: .6; transform: scale(.9); } .z18-evt-estela { display: none; } .z18-evt-estr, .z18-evt-luciernaga { animation: none; opacity: .7; transform: none; }
+          .z18-evt-vent, .z18-evt-flare, .z18-evt-luna { animation: none; }
+        }
+      `,
+      js(ctx) {
+        reiniciarAzar();
+        const anio = new Date(Date.now() - 3 * 3600e3).getUTCFullYear();             // la cuenta va hasta las 00:00 del 25 de diciembre de ESTE año (hora de Montevideo)
+        const A = 'var(--tm-a, 255 196 92)', B = 'var(--tm-b, 255 92 104)', C = 'var(--tm-c, 120 220 160)', W = 'var(--tm-estr, 255 255 255)';
+        const estallido = (tipo, R) => {                // la lista de sombras de un estallido: chispas en anillos alrededor del centro (cada una, un punto de luz)
+          const pts = [];
+          const anillo = (n, r, giro, caida) => { for (let i = 0; i < n; i++) { const a = giro + i * 6.2832 / n; pts.push([r * Math.cos(a), r * Math.sin(a) + (caida || 0) * r * (1 + Math.sin(a)) / 2]); } };
+          if (tipo === 'peonia') { anillo(16, R, 0); anillo(10, R * .62, .31); anillo(6, R * .3, 0); }
+          else if (tipo === 'anillo') { anillo(24, R, 0); anillo(14, R * .74, .22); }
+          else if (tipo === 'sauce') { anillo(18, R, 0, .35); anillo(12, R * .66, .26, .22); }
+          else { for (let j = 0; j < 8; j++) for (let q = 1; q <= 3; q++) pts.push([R * q / 3 * Math.cos(j * .7854), R * q / 3 * Math.sin(j * .7854)]); }       // palmera: ocho brazos con tres chispas
+          return pts.map(p => p[0].toFixed(2) + 'rem ' + p[1].toFixed(2) + 'rem 0 0 rgb(var(--k))').join(',');
+        };
+        // cada fuego: [separación del centro (rem), altura del estallido (rem), radio (rem), duración del ciclo (s), demora (s), color, forma]
+        const fuego = ([dx, y, R, t, w, k, tipo], clase) => {
+          const base = estilo(['--dx', dx + 'rem'], ['--y', y + 'rem'], ['--R', R + 'rem'], ['--t', t + 's'], ['--w', w + 's'], ['--k', k]);
+          return '<i class="z18-evt-estela ' + clase + '" style="' + base + '"></i><i class="z18-evt-fw z18-evt-fw-' + tipo + ' ' + clase + '" style="' + base + ';box-shadow:' + estallido(tipo, R) + '"></i>';
+        };
+        // cada fuego: [separación del centro (rem), altura del estallido (rem), radio (rem), duración del ciclo (s), demora (s), color, forma]; ninguno cae detrás del logo (|dx| ≥ 5,5 rem)
+        const CERCA = [[-8.6, 4.6, 3.3, 4, -.6, A, 'peonia'], [8.8, 6.4, 3.5, 4.6, -2.2, B, 'peonia'], [-7.2, 8.6, 2.5, 4.2, -1.5, C, 'anillo']];
+        const LEJOS = [[-14.5, 4.2, 3.4, 4.3, -1.2, A, 'sauce'], [15.8, 7.4, 3.4, 4.9, -3.1, C, 'peonia'], [-19.5, 8.2, 3.6, 4.6, -2.3, B, 'peonia'], [21, 3.6, 3, 4.1, -.9, A, 'anillo']];
+        const MUYLEJOS = [[-26, 5.2, 3.4, 5, -4.1, C, 'palmera'], [27, 8.6, 3.6, 4.8, -.2, B, 'peonia']];
+        const EXTRA = [[-6.6, 5.4, 3.6, 3.3, -.5, A, 'peonia'], [6.9, 4.3, 3.4, 3.6, -1.9, B, 'anillo'], [-10.5, 7.4, 3.2, 3.1, -1.1, C, 'sauce'], [11, 8.4, 3.2, 3.8, -2.7, A, 'peonia'],
+                       [-14, 4.5, 3.2, 3.4, -2.2, B, 'anillo'], [14.6, 6.2, 3.2, 3.5, -1.4, C, 'peonia']];
+        let estr = '';
+        for (let i = 0; i < 24; i++) estr += '<i class="z18-evt-estr" style="' + estilo(['--x', (azar() * 100).toFixed(1) + '%'], ['--y', (1.4 + azar() * 8.4).toFixed(1) + 'rem'], ['--s', (.09 + azar() * .1).toFixed(2) + 'rem'], ['--t', (1.6 + azar() * 2.6).toFixed(1) + 's'], ['--w', '-' + (azar() * 4).toFixed(1) + 's'], ['--k', [W, A, C][i % 3]]) + '"></i>';
+        let luc = '';
+        for (let i = 0; i < 11; i++) luc += '<i class="z18-evt-luciernaga" style="' + estilo(['--x', (4 + azar() * 92).toFixed(1) + '%'], ['--y', (4.5 + azar() * 5.5).toFixed(1) + 'rem'], ['--s', (.3 + azar() * .22).toFixed(2) + 'rem'], ['--t', (7 + azar() * 5).toFixed(1) + 's'],
+          ['--w', '-' + (azar() * 9).toFixed(1) + 's'], ['--dx', ((azar() - .5) * 5).toFixed(1) + 'rem'], ['--dy', ((azar() - .5) * 3.2).toFixed(1) + 'rem'], ['--k', i % 4 === 3 ? C : 'var(--tm-luciernaga, 255 236 140)']) + '"></i>';
+        const aldea = '<div class="z18-evt-aldea"><i class="z18-evt-casas"></i><i class="z18-evt-vent"></i><i class="z18-evt-vent z18-evt-vent-b"></i></div>';
+        // sobre el logo (x, y en % del dibujo; tamaño rem; ciclo s; demora s): el pompón del gorro, las dos estrellitas doradas, las bolas de Navidad, el queso y el copo del adorno
+        const SOBRE = '<i class="z18-evt-luna"></i><i class="z18-evt-flare"></i>'
+          + [[72, 33, 1.1, 5.3, -.4], [26, 10.5, 1, 6.1, -2.8], [73.6, 10.5, 1, 5.2, -4.1], [4.8, 23.7, 1.1, 4.7, -1.6], [91.8, 16.3, 1.2, 5.7, -3.9], [8.9, 85.9, 1.1, 6.4, -.9], [94, 87.9, 1, 5.1, -4.4], [47, 38, .9, 6.8, -5.1], [89.8, 72.3, 1, 4.9, -3.3]]
+            .map(d => destello(...d)).join('');
+        return armarCapa(ctx, 'nochebuena', '<div class="z18-evt-cielo"></div>' + zona(estr + luc + CERCA.map(f => fuego(f, '')).join('') + LEJOS.map(f => fuego(f, 'z18-evt-lejos')).join('') + MUYLEJOS.map(f => fuego(f, 'z18-evt-muylejos')).join('')
+          + EXTRA.map(f => fuego(f, 'z18-evt-extra')).join('') + aldea, false) + luces(), { cuenta: { hasta: [anio, 12, 25], antes: '🌙 Faltan', ya: '🎄 ¡Feliz Navidad!' }, sobre: SOBRE, pop: [A, B, C, W] });
       }
     },
 
@@ -942,6 +1068,16 @@ const activeEvent = 'calendario';
     const tambor = (t, tipo, g, pan) => { const D = TAMBOR[tipo]; return [tono(t, D[0], D[2], D[3] * g, { f2: D[1], b: .002, pan }), ruido(t, D[2] * .35, D[6] * g, ['bandpass', D[4], D[5]], { b: .001, pan })]; };
     const pito = (t, d, g) => [tono(t, 2900, d, g, { w: 'square', v: [32, 170], q: ['bandpass', 2900, 3], b: .01 })];
 
+    /* Nochebuena: caja de música, «Noche de paz» (Gruber, 1818: dominio público) y las doce campanadas de medianoche */
+    const cajita = (t, m, d, g, o) => [[1, 1, 1], [3.01, .2, .32], [5.93, .07, .16]].map(([r, a, k]) => tono(t, hz(m) * r, d * k + .05, g * a, Object.assign({ b: .002 }, o)));      // una nota de caja de música: el parcial agudo se apaga primero
+    const NOCHE_DE_PAZ = [[67, 0, 1.5], [69, 1.5, .5], [67, 2, 1], [64, 3, 3], [67, 6, 1.5], [69, 7.5, .5], [67, 8, 1], [64, 9, 3], [74, 12, 2], [74, 14, 1], [71, 15, 3], [72, 18, 2], [72, 20, 1], [67, 21, 3],
+      [69, 24, 2], [69, 26, 1], [72, 27, 1.5], [71, 28.5, .5], [69, 29, 1], [67, 30, 1.5], [69, 31.5, .5], [67, 32, 1], [64, 33, 3]];      // [nota MIDI, cuándo (corcheas), cuánto dura (corcheas)]: los seis primeros compases, en 6/8 y en Do
+    const BAJOS_NOCHE = [48, 48, 43, 48, 53, 48];                                                       // la nota grave de cada compás (Do, Do, Sol, Do, Fa, Do)
+    const villancico = (corchea, g, pan) => unir(
+      ...NOCHE_DE_PAZ.map(([m, c, d]) => cajita(c * corchea, m, Math.min(2.4, d * corchea * 1.6 + .5), g, { pan })),
+      ...BAJOS_NOCHE.map((m, i) => [tono(i * 6 * corchea, hz(m), 6 * corchea * .95, g * .38, { b: .08, q: ['lowpass', 700, .7], pan })]));
+    const campanadas = (n, t0, sep, f, g) => unir(...Array.from({ length: n }, (_, i) => campana(t0 + i * sep, f, 2.6, g * (1 - i * .01), { pan: i % 2 ? .12 : -.12 })));   // n golpes de campana grave, uno cada «sep» segundos
+
     const COMUNES = {
       /* la cuenta regresiva (Año Nuevo y Reyes): tic, tac y, en el último segundo, una campana */
       tic: o => unir([tono(0, o.tac ? 1250 : 1750, .06, .24, { w: 'square', q: ['bandpass', o.tac ? 1250 : 1750, 5], b: .001 }), ruido(0, .025, .16, ['highpass', 3200, .7], { b: .0008 })], o.final ? campana(0, hz(84), .7, .2) : []),
@@ -1006,6 +1142,26 @@ const activeEvent = 'calendario';
         ritmo: o => { const v = [], s = .3, p = o.pan || 0; [1, .45, .9, 0, 1, .45, .9, .6].forEach((g, i) => { if (g) v.push(...tambor(i * s, 'chico', g * .7, p)); }); [[0, 1], [3, .8], [4, .9], [7, .7]].forEach(([i, g]) => v.push(...tambor(i * s, 'piano', g * .7, p))); [[1.5, .8], [2.5, .9], [5.5, .8], [6.5, .7]].forEach(([i, g]) => v.push(...tambor(i * s, 'repique', g * .7, p))); return v; },   // un compás de 2,4 s (8 tiempos): chico seguido, piano grave y repique
         pito: o => pito(0, .5, .12),
         destello: (o, R) => campana(0, hz(pick(R, [96, 98, 100, 103])), .25, .06, { pan: o.pan })
+      },
+      nochebuena: {
+        activar: () => unir(cajita(0, 84, .5, .2), cajita(.1, 88, .5, .18), cajita(.2, 91, .6, .16), campana(.3, hz(79), .6, .07)),
+        agregar: (o, R) => unir(cajita(0, 91, .5, .2, { pan: o.pan }), cajita(.09, 96, .5, .17, { pan: o.pan }), cascabeles(R, 5, .2, .08, o.pan)),
+        llega: () => cajita(0, 96, .4, .12),
+        logo: (o, R) => unir(...[72, 76, 79, 84, 88, 91, 96].map((m, i) => cajita(i * .1, m, .9, .13, { pan: -.3 + i * .1 })), cascabeles(R, 10, .8, .07), campana(.75, hz(91), 1, .08)),      // un arpegio de caja de música que sube y cascabeles
+        lanzar, estallido,                                                                                // los fuegos de la cabecera (los mismos de Año Nuevo)
+        destello: (o, R) => cajita(0, pick(R, [91, 96, 98, 103]), .5, .06, { pan: o.pan }),
+        cascabeles: (o, R) => cascabeles(R, 5, .3, .06, o.pan),                                           // el trineo, mientras pasa por la luna
+        jojojo: o => jojojo(.85, o.pan),
+        luna: o => unir([tono(0, 196, 3.4, .05, { f2: 392, b: 1.7, q: ['lowpass', 1500, .7], pan: o.pan }), tono(.1, 294, 3.2, .03, { f2: 588, b: 1.6, q: ['lowpass', 1800, .7], pan: o.pan }), ruido(0, 3.6, .016, ['highpass', 5200, .6], { b: 1.5, pan: o.pan })],
+          cajita(1.3, 103, .9, .05, { pan: o.pan }), cajita(1.7, 107, .9, .04, { pan: o.pan })),           // la luna sale: un tono que sube y dos notas de cristal
+        melodia: o => villancico(.24, .12, o.pan),                                                        // «Noche de paz» en caja de música (≈ 10 s), mientras Papá Noel cruza la luna
+        /* la medianoche: doce campanadas, cinco fuegos (con su silbido) y aplausos, ≈ 11 s */
+        brindis: (o, R) => {
+          const tipos = ['peonia', 'anillo', 'sauce', 'peonia', 'palmera'], tiempos = [1.1, 2.9, 4.4, 5.9, 7.5], pans = [-.5, .45, -.2, .35, 0];
+          return unir([ruido(0, 1.4, .05, ['highpass', 6000, .6], { b: .5 })], campanadas(12, .1, .64, hz(52), .15),
+            ...tiempos.map((t, i) => unir(desde(t - .9, lanzar({ dur: .85, pan: pans[i] })), desde(t, estallido({ tipo: tipos[i], dist: i % 2 ? .3 : 0, pan: pans[i] }, R)))),
+            [ruido(7.6, 3.4, .09, ['bandpass', 2300, .6], { b: .6, am: [11, .5] })], vidrio(8.3, hz(96), .8, .09), vidrio(8.55, hz(100), .8, .08));
+        }
       }
     };
 
@@ -1015,7 +1171,7 @@ const activeEvent = 'calendario';
     const NOMBRE = (EVENTS[K] && EVENTS[K].nombre) || K;
     const PALETAS = { navidad: ['214 40 57', '255 200 69', '255 255 255', '60 170 90'], estreno: ['255 45 149', '56 224 255', '255 226 122', '165 47 212'] };     // las chispas de Navidad y Neón (los otros cuatro usan los colores de su tema)
     const paleta = () => (PALETA[K] && PALETA[K].length ? PALETA[K] : PALETAS[K] || COLORES_BASE);
-    const VUELA = { navidad: '🎁', estreno: '🌴', anionuevo: '🥂', reyes: '⭐', verano: '🍦', carnaval: '🎊' };     // lo que vuela al carrito al tocar «Agregar»
+    const VUELA = { navidad: '🎁', estreno: '🌴', anionuevo: '🥂', reyes: '⭐', verano: '🍦', carnaval: '🎊', nochebuena: '🎁' };     // lo que vuela al carrito al tocar «Agregar»
     const panEn = x => entre(-.85, .85, (x / Math.max(1, innerWidth) - .5) * 1.7);                     // de dónde viene el sonido: izquierda…derecha según la posición en pantalla
     const dentroDe = '[data-add]';
 
@@ -1132,7 +1288,8 @@ const activeEvent = 'calendario';
       },
       reyes: (x, y) => { particulas(x, y, { n: 12, forma: 'glifo', glifo: '✦', vel: [30, 100], ang: [-3.4, -.1], tam: [14, 26], grav: 120, vida: 1600, rot: 120 }); particulas(x, y, { n: 16, vel: [20, 80], tam: [2, 4], grav: 80, vida: 1300 }); },
       verano: (x, y) => { particulas(x, y, { n: 18, vel: [70, 150], ang: [-2.8, -.35], tam: [3, 6], grav: 230, vida: 950, colores: ['120 215 255', '255 255 255', '80 190 240'] }); aro(x, y, '255 255 255', 120, 700); },
-      carnaval: (x, y) => { particulas(x, y, { n: 36, forma: 'confeti', vel: [90, 230], ang: [-2.6, -.55], tam: [7, 13], grav: 260, vida: 1900, rot: 560 }); }
+      carnaval: (x, y) => { particulas(x, y, { n: 36, forma: 'confeti', vel: [90, 230], ang: [-2.6, -.55], tam: [7, 13], grav: 260, vida: 1900, rot: 560 }); },
+      nochebuena: (x, y) => { aro(x, y, '255 226 140', 150, 760); particulas(x, y, { n: 12, forma: 'glifo', glifo: '✦', vel: [40, 110], ang: [-2.9, -.25], tam: [12, 22], grav: 90, vida: 1500, rot: 200, colores: ['255 226 140', '255 255 255', '150 235 185'] }); particulas(x, y, { n: 10, vel: [40, 90], tam: [2.5, 4.5], grav: 60, vida: 1000 }); }
     };
     const alLogo = (e, img) => {
       const r = img.getBoundingClientRect(), x = e.clientX || r.left + r.width / 2, y = e.clientY || r.top + r.height / 2;
@@ -1160,7 +1317,7 @@ const activeEvent = 'calendario';
       } catch (err) { /* un adorno nunca rompe el pedido */ }
     };
 
-    /* La cuenta regresiva (Año Nuevo y Reyes): en los últimos 10 segundos un número grande por segundo con su tic-tac y, a la hora en punto, fogonazo, lluvia de confeti y el texto del cartel */
+    /* La cuenta regresiva (Año Nuevo, Reyes y Nochebuena): en los últimos 10 segundos un número grande por segundo con su tic-tac y, a la hora en punto, fogonazo, lluvia de confeti y el texto del cartel */
     const numeroGrande = (texto, ms, chico) => {
       const el = hacer('div', '', texto);
       el.className = 'z18-evt-num' + (chico ? ' z18-evt-num-texto' : '');
@@ -1182,6 +1339,36 @@ const activeEvent = 'calendario';
       const chip = document.querySelector('.z18-evt-cuenta');
       if (chip && chip.textContent) numeroGrande(chip.textContent, 3400, true);
     };
+    /* Nochebuena · la medianoche (≈ 9 s, a la par del sonido: ver «brindis» en SONIDOS.nochebuena): un resplandor dorado, un aro de luz por cada una de las doce campanadas, cinco fuegos que estallan
+       arriba (cada uno a la hora de su estallido sonoro: 1,1 · 2,9 · 4,4 · 5,9 · 7,5 s), estrellas doradas que caen como nieve y, en grande, el cartel «¡Feliz Navidad!» */
+    let sinVisitasHasta = 0;                                                                              // hasta cuándo no pasa ningún visitante por su cuenta (lo mira lanzarVisita)
+    const festejoNoche = () => {
+      sinVisitasHasta = Date.now() + 13000;                                                               // en la medianoche no pasa Papá Noel: si estaba pasando se va, y hasta que termina no sale otro
+      if (visita.parar) visita.parar();
+      const c = capaFx(), W = innerWidth, H = innerHeight, oro = '255 214 120';
+      const f = hacer('i', 'position:absolute;left:0;top:0;right:0;bottom:0;opacity:0;background:radial-gradient(circle at 50% 38%, rgb(255 244 200 / .8), rgb(' + oro + ' / .38) 38%, transparent 72%)');
+      c.appendChild(f);
+      animar(f, [{ opacity: 0 }, { opacity: .95, offset: .08 }, { opacity: .35, offset: .4 }, { opacity: 0 }], { duration: 3600, easing: 'cubic-bezier(0, 0, .58, 1)', fill: 'forwards' }, () => f.remove());
+      for (let i = 0; i < 12; i++) aro(W / 2, H * .34, i % 3 === 2 ? '255 255 255' : oro, Math.min(W, H) * .55, 1500, 100 + i * 640);              // una campanada, un aro
+      [[1100, .24, .2], [2900, .76, .26], [4400, .38, .16], [5900, .64, .3], [7500, .5, .2]].forEach(([ms, fx, fy], i) => temporizar(() => {
+        const x = W * fx, y = H * fy, cols = [['255 214 120', '255 244 200'], ['255 92 104', '255 190 190'], ['132 232 176', '230 255 240']][i % 3];
+        particulas(x, y, { n: 30, vel: [90, 190], tam: [3, 5.5], grav: 70, vida: 1500, colores: cols });
+        particulas(x, y, { n: 14, vel: [40, 90], tam: [2, 4], grav: 80, vida: 1300, colores: ['255 255 255'] });
+        aro(x, y, cols[0], 120, 700);
+      }, ms));
+      const GLIFOS = ['✦', '✧', '❄', '✦'], COL = ['255 226 140', '255 255 255', '150 235 185', '255 140 150'];
+      for (let i = 0; i < 40; i++) {                                                                      // estrellas doradas que caen despacio de punta a punta de la pantalla
+        const s = rnd(11, 22), sway = rnd(-60, 60), k = COL[i % COL.length];
+        const p = hacer('i', 'position:absolute;left:' + rnd(0, W) + 'px;top:0;font:normal ' + s + 'px/1 sans-serif;color:rgb(' + k + ');text-shadow:0 0 8px rgb(' + k + ' / .85);opacity:0', GLIFOS[i % GLIFOS.length]);
+        c.appendChild(p);
+        animar(p, [{ transform: 'translate(0px, -30px) rotate(0deg)', opacity: 0 }, { transform: 'translate(' + sway * .5 + 'px, ' + H * .12 + 'px) rotate(90deg)', opacity: .95, offset: .12 },
+          { transform: 'translate(' + sway + 'px, ' + H * .62 + 'px) rotate(270deg)', opacity: .9, offset: .7 }, { transform: 'translate(' + -sway / 2 + 'px, ' + (H + 30) + 'px) rotate(420deg)', opacity: 0 }],
+          { duration: rnd(5200, 8800), delay: rnd(0, 3200), easing: 'linear', fill: 'forwards' }, () => p.remove());
+      }
+      const chip = document.querySelector('.z18-evt-cuenta');
+      if (chip && chip.textContent) numeroGrande(chip.textContent, 3800, true);
+    };
+    const FESTEJO = { nochebuena: festejoNoche };                                                         // la medianoche propia de cada tema (los que no están acá usan el confeti de siempre)
     let ultimoN = 0;
     const alTic = e => {
       try {
@@ -1197,7 +1384,7 @@ const activeEvent = 'calendario';
         if (!eventoOn()) return;
         ultimoN = 0;
         tocar('brindis');
-        if (!sinMovimiento()) festejo();
+        if (!sinMovimiento()) (FESTEJO[K] || festejo)();
       } catch (err) { /* un adorno nunca rompe nada */ }
     };
 
@@ -1241,11 +1428,11 @@ const activeEvent = 'calendario';
 
     /* ── 4 · LOS VISITANTES: cada tanto pasa alguien famoso del tema por la página ──────────────────────────────────────────────────────────────────────────────────────────────
        Navidad: Papá Noel con su trineo y los renos (Rudolph con la nariz roja) cruzando la pantalla, con cascabeles, un «¡jo, jo, jo!» y un regalo que cae · Año Nuevo: una bengala que escribe el año nuevo en el aire ·
-       Reyes: la estrella de Belén cruzando el cielo · Verano: una pelota de playa que rebota de lado a lado · Carnaval: pasa la comparsa con sus tambores.
+       Reyes: la estrella de Belén cruzando el cielo · Verano: una pelota de playa que rebota de lado a lado · Carnaval: pasa la comparsa con sus tambores · Nochebuena: Papá Noel cruza volando frente a una luna enorme.
        Aparecen unos segundos después de abrir la página y después cada uno o dos minutos; nunca con un panel abierto, con la pestaña en segundo plano ni con «reducir movimiento». Cruzan por una capa
        fija por delante de la página (y de la barra de categorías) y por debajo de los paneles; no reciben toques, así que nunca bloquean nada. Con el sonido prendido, suenan. */
     const visita = { activa: false, n: 0, parar: null };
-    const HORARIO = { navidad: { primera: [9, 15], cada: [60, 100] }, anionuevo: { primera: [12, 20], cada: [70, 110] }, reyes: { primera: [11, 18], cada: [65, 105] }, verano: { primera: [10, 16], cada: [50, 85] }, carnaval: { primera: [10, 16], cada: [55, 90] } };
+    const HORARIO = { navidad: { primera: [9, 15], cada: [60, 100] }, anionuevo: { primera: [12, 20], cada: [70, 110] }, reyes: { primera: [11, 18], cada: [65, 105] }, verano: { primera: [10, 16], cada: [50, 85] }, carnaval: { primera: [10, 16], cada: [55, 90] }, nochebuena: { primera: [8, 14], cada: [60, 95] } };
     const hayPanel = () => ['overlay', 'authOverlay', 'avisosOverlay', 'clearOverlay', 'upsellOverlay', 'misionOverlay'].some(id => { const n = document.getElementById(id); return !!n && !n.classList.contains('hidden'); });
     const easeIO = p => (p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
 
@@ -1434,9 +1621,61 @@ const activeEvent = 'calendario';
       V.tmrs.push(setInterval(() => particulas(frente(), y + S * .3, { n: 7, forma: 'confeti', vel: [40, 120], ang: [-2.8, -.35], tam: [6, 11], grav: 240, vida: 1500, rot: 480, en: V.cont }), 800));
     };
 
-    const VISITAS = { navidad: santa, anionuevo: bengala, reyes: cometa, verano: pelota, carnaval: comparsa };
+    /* Nochebuena · Papá Noel sobre la luna (12,4 s): sale una luna enorme sobre un cielo oscuro con estrellas y el trineo, dibujado en silueta (el mismo de Navidad, con la nariz de Rodolfo encendida),
+       la cruza despacio de lado a lado en un arco, con cascabeles, un «¡jo, jo, jo!» justo en el centro y «Noche de paz» en caja de música. Todo pasa por la capa de visitantes: no recibe toques. */
+    const SILUETA = SANTA.replace(/(fill|stroke)="#(?!ff2b2b)[0-9a-f]{3,6}"/gi, '$1="#0a0e2c"');            // el dibujo de Navidad con todos los colores en azul noche (menos la nariz)
+    const santaLuna = V => {
+      const T = 12400, INI = 700, VUELO = 10800, dir = V.opc.dir || (Math.random() < .5 ? 1 : -1);
+      const D = Math.round(entre(170, 300, innerWidth * .5)), cx = Math.round(innerWidth * rnd(.4, .6)), cy = Math.round(entre(D / 2 + 70, innerHeight * .42, innerHeight * .3));
+      const W = Math.round(D * .8), H = W * 112 / 400, lado = D * 3.4;
+      const x0 = dir > 0 ? -W : innerWidth, x1 = dir > 0 ? innerWidth : -W, yIni = cy - H / 2 + D * .16, arco = D * .3;
+      const escena = poner(V, hacer('div', 'position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;will-change:opacity'));
+      escena.setAttribute('data-pieza', 'escena');
+      const cielo = hacer('i', 'position:absolute;left:' + (cx - lado / 2) + 'px;top:' + (cy - lado / 2) + 'px;width:' + lado + 'px;height:' + lado + 'px;background:radial-gradient(circle closest-side, rgb(6 11 38 / .78) 0, rgb(8 14 46 / .66) 36%, rgb(8 14 46 / .3) 58%, transparent 72%)');
+      cielo.setAttribute('data-pieza', 'cielo');
+      const luna = hacer('i', 'position:absolute;left:' + (cx - D / 2) + 'px;top:' + (cy - D / 2) + 'px;width:' + D + 'px;height:' + D + 'px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 38% 34%, #fffdf0 0, #f7efcf 38%, #e8dcae 70%, #d6c88f 100%);'
+        + 'box-shadow:0 0 ' + Math.round(D * .18) + 'px ' + Math.round(D * .04) + 'px rgb(255 244 200 / .55), inset ' + -Math.round(D * .05) + 'px ' + -Math.round(D * .06) + 'px ' + Math.round(D * .1) + 'px rgb(150 130 70 / .25)');
+      luna.setAttribute('data-pieza', 'luna');
+      [[32, 30, 22], [62, 24, 14], [70, 56, 24], [38, 66, 16], [52, 46, 10], [22, 54, 12], [80, 34, 9]].forEach(([x, y, s]) => {                // los cráteres: manchas más oscuras y suaves
+        luna.appendChild(hacer('i', 'position:absolute;left:' + (x - s / 2) + '%;top:' + (y - s / 2) + '%;width:' + s + '%;height:' + s + '%;border-radius:50%;background:radial-gradient(circle at 36% 34%, rgb(176 156 106 / .34), rgb(200 182 130 / .22) 60%, transparent 72%)'));
+      });
+      escena.appendChild(cielo); escena.appendChild(luna);
+      for (let i = 0; i < 14; i++) {                                                                      // estrellitas alrededor de la luna
+        const a = rnd(0, 6.2832), r = D * rnd(.62, 1.18), s = rnd(2, 4), e = hacer('i', 'position:absolute;left:' + entre(4, innerWidth - 4, cx + r * Math.cos(a)) + 'px;top:' + entre(60, innerHeight - 4, cy + r * Math.sin(a)) + 'px;width:' + s + 'px;height:' + s + 'px;border-radius:50%;background:#fff;box-shadow:0 0 6px rgb(255 255 255 / .9)');
+        escena.appendChild(e);
+        V.animar(e, [{ opacity: .25, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1.3)' }], { duration: rnd(900, 2000), delay: -rnd(0, 1500), iterations: Infinity, direction: 'alternate', easing: 'cubic-bezier(.42, 0, .58, 1)' });
+      }
+      const trineo = hacer('div', 'position:absolute;left:0;top:0;width:' + W + 'px;will-change:transform');
+      trineo.setAttribute('data-pieza', 'santa');
+      const sube = hacer('div', 'will-change:transform'), giro = hacer('div', 'will-change:transform');
+      giro.className = 'z18-evt-bob';
+      giro.innerHTML = '<div style="transform:scaleX(' + dir + ');filter:' + SOMBRA + '(0 0 3px rgb(255 240 190 / .55))">' + SILUETA + '</div>';       // un filo de luz tibia para que se la vea también sobre el cielo oscuro
+      sube.appendChild(giro); trineo.appendChild(sube); escena.appendChild(trineo);
+      const aX = V.animar(trineo, [{ transform: 'translateX(' + x0 + 'px)' }, { transform: 'translateX(' + x1 + 'px)' }], { duration: VUELO, delay: INI, easing: 'linear', fill: 'both' });
+      const ky = [], kr = [];
+      for (let i = 0; i <= 12; i++) {                                                                      // el arco: sube hasta el centro de la luna y baja del otro lado (y el trineo se inclina con la pendiente)
+        const p = i / 12;
+        ky.push({ transform: 'translateY(' + (yIni - arco * Math.sin(Math.PI * p)).toFixed(1) + 'px)', offset: p });
+        kr.push({ transform: 'rotate(' + (-dir * 9 * Math.cos(Math.PI * p)).toFixed(2) + 'deg)', offset: p });
+      }
+      V.animar(sube, ky, { duration: VUELO, delay: INI, easing: 'linear', fill: 'both' });
+      V.animar(giro, kr, { duration: VUELO, delay: INI, easing: 'linear', fill: 'both' });
+      V.animar(escena, [{ opacity: 0 }, { opacity: 1, offset: INI / T }, { opacity: 1, offset: 1 - 900 / T }, { opacity: 0 }], { duration: T, easing: 'linear', fill: 'forwards' }, V.terminar);
+      tocar('luna', { pan: panEn(cx) * .5 });
+      let ult = 0, cantoMelodia = false, hablo = false;
+      V.tmrs.push(setInterval(() => {
+        const t = aX ? aX.currentTime || 0 : 0, p = entre(0, 1, (t - INI) / VUELO), x = x0 + (x1 - x0) * p, centro = x + W / 2, cola = x + (dir > 0 ? W * .03 : W * .97);
+        const yAhora = yIni - arco * Math.sin(Math.PI * p) + H * .62, cols = ['255 230 150', '255 255 255', '255 120 120'];
+        if (p > .04 && p < .96) { estela(V, cola, yAhora, cols, 1.2); if (Math.random() < .5) estela(V, cola, yAhora - 3, cols, 1.2); }
+        if (p > .06 && p < .94 && performance.now() - ult > 520) { ult = performance.now(); tocar('cascabeles', { pan: panEn(centro) }); }
+        if (!cantoMelodia && Math.abs(centro - cx) < D * .5 + W * .3) { cantoMelodia = true; tocar('melodia', { pan: panEn(cx) * .5 }); }
+        if (!hablo && (dir > 0 ? centro > cx : centro < cx)) { hablo = true; tocar('jojojo', { pan: panEn(centro) }); }
+      }, 100));
+    };
+
+    const VISITAS = { navidad: santa, anionuevo: bengala, reyes: cometa, verano: pelota, carnaval: comparsa, nochebuena: santaLuna };
     const lanzarVisita = (forzar, opc) => {
-      if (!VISITAS[K] || visita.activa || !eventoOn() || (!forzar && (sinMovimiento() || document.hidden || hayPanel()))) return Promise.resolve(false);
+      if (!VISITAS[K] || visita.activa || !eventoOn() || (!forzar && (sinMovimiento() || document.hidden || hayPanel() || Date.now() < sinVisitasHasta))) return Promise.resolve(false);
       return correr(VISITAS[K], opc);
     };
     let tVisita = 0;

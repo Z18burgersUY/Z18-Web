@@ -619,7 +619,7 @@ html[data-evento="estreno"][data-theme="light"] :is(#cart, #avisos):not([inert])
 html[data-evento="estreno"] :is(.safe-cart-top, .safe-avisos-top) { border-bottom-color: rgb(var(--est-rosa) / .55); }
 html[data-evento="estreno"] .safe-cart-bottom { border-top-color: rgb(var(--est-rosa) / .55); }
 
-/* ═════════════════ TEMPORADA 2026-2027 · EVENTOS POR FECHA (inicio de lo generado por tools/gen_temporada.py) ═════════════════ */
+/* ═════════════════ TEMPORADA 2026-2027 · EVENTOS POR FECHA (inicio de lo generado por tools/gen_temporada.py; la última sección, Nochebuena, se escribió a mano) ═════════════════ */
 
 @keyframes tm-titila { from { opacity: .35; transform: scale(.8); } to { opacity: 1; transform: scale(1.18); } }
 @keyframes tm-brillo { 0%, 70% { background-position: 160% 0, 0 0; } 100% { background-position: -60% 0, 0 0; } }
@@ -1237,6 +1237,167 @@ html[data-evento="carnaval"] section[data-t] h2::after { content: ""; position: 
 @media (prefers-reduced-motion: no-preference) {
   html[data-evento="carnaval"] section[data-t] h2::after { animation: tm-titila 2.6s cubic-bezier(.42, 0, .58, 1) infinite alternate; }
   html[data-evento="carnaval"] .btn-fire { background-image: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / .42) 50%, transparent 62%), linear-gradient(135deg, rgb(var(--z-btn-a)), rgb(var(--z-btn-b)));
+    background-size: 260% 100%, 100% 100%; background-repeat: no-repeat; background-position: 160% 0, 0 0; animation: tm-brillo 6.5s linear infinite; }
+}
+
+/* ═════════════════ EVENTO · NOCHEBUENA 🌙 (el 24 de diciembre de 2026) ═════════════════
+   Se enciende SOLO por fecha: la lista CALENDARIO de event-manager.js lo pone el 24 de diciembre de 2026 (el día entero, hora de Montevideo); el 25 y el 26 vuelve Navidad.
+   El gestor pone data-evento="nochebuena" en <html> antes del primer dibujo y todo lo de abajo se aplica. Es solo CSS: no toca la lógica (app.js).
+   La noche de Navidad: azul medianoche con oro, rojo navideño y verde menta. El pueblito, las luciérnagas, los fuegos, las campanadas de las 00:00 y la visita de Papá Noel los arma event-manager.js.
+   Mismo esquema que Navidad y la Edición Neón: 1) variables (paleta --tm-* y su mapeo a los tokens del sitio, oscuro y claro) · 2) detalles · 3) emojis de los títulos · 4) cabecera · 5) paneles · 6) adornos.
+   Para cambiarle la paleta alcanza con las variables de las dos primeras reglas (modo oscuro y modo claro). Esta sección se escribió a mano (no sale de tools/gen_temporada.py). */
+
+/* 1 · Variables — modo OSCURO (por defecto) */
+html[data-evento="nochebuena"] {
+  --evento-nombre: "Nochebuena"; --evento-emoji: "🌙";
+  /* Colores de luz del evento (canales RGB): resplandores, tubo de la cabecera y decorado */
+  --tm-a: 255 196 92;                                     /* oro */
+  --tm-b: 255 92 104;                                     /* rojo navideño claro */
+  --tm-c: 120 220 160;                                    /* verde menta */
+  --tm-boton: 214 40 57; --tm-boton-hondo: 150 18 38;     /* degradé de botones, etiquetas y sello (rojo Navidad) */
+  --tm-on: 255 255 255;                                   /* letra sobre esos botones */
+  --tm-tinta: 40 20 0;                                    /* letra oscura sobre el acento claro (avatar y botón de cuenta, modo oscuro) */
+  /* Cabecera (los usa el decorado de event-manager.js): silueta del pueblito y su opacidad, estrellas blancas y luciérnagas */
+  --tm-aldea: 7 10 31; --tm-aldea-a: 1;
+  --tm-estr: 255 255 255;
+  --tm-luciernaga: 255 236 140;
+
+  /* Superficies */
+  --z-bg: #090d26; --z-bg2: #0e1536; --z-hero1: #2a254c;
+  --z-card: #121a47; --z-input: #0b1134; --z-chip: #1a2458;
+  --z-border: #2f3c78; --z-hairline: #4c5fae;
+  --z-muted: #f4f0e6; --z-muted2: #b9bfdc;
+
+  /* Tokens del sitio → paleta del evento */
+  --z-fire: 255 190 84;
+  --z-fire-deep: 170 108 10;
+  --z-gold: 132 220 166;
+  --z-gold-hi: 190 245 214;
+  --z-amber: 255 140 90;
+  --z-star: 255 214 90;
+  --z-on-fire: var(--tm-on);
+  --z-btn-a: var(--tm-boton); --z-btn-b: var(--tm-boton-hondo);
+  --z-glow-a: 255 190 84; --z-glow-b: 255 92 104; --z-glow-c: 120 220 160;
+
+  /* Campanita 🔔 y panel de avisos */
+  --campana-badge: rgb(var(--tm-boton));
+  --campana-badge-tx: rgb(var(--tm-on));
+  --campana-acento: rgb(var(--z-fire));
+  --campana-nuevo: rgb(var(--z-gold));
+  --campana-ico: rgb(var(--z-gold));
+}
+
+/* 1 · Variables — modo CLARO */
+html[data-evento="nochebuena"][data-theme="light"] {
+  --tm-a: 200 130 0; --tm-b: 200 30 50; --tm-c: 20 140 80;
+  --tm-aldea: 112 116 152; --tm-aldea-a: .76; --tm-estr: 150 160 205; --tm-luciernaga: 230 160 20;
+
+  --z-bg: #fdfaf5; --z-bg2: #ffffff; --z-hero1: #f3e7cd;
+  --z-card: #ffffff; --z-input: #f8f0df; --z-chip: #f3e7cd;
+  --z-border: #e6d8b4; --z-hairline: #cdb98a;
+  --z-ink: #1d1608; --z-muted: #5a4a2a; --z-muted2: #6d5c38;
+
+  --z-fire: 185 28 40;                   /* se lee como texto e ícono sobre fondo claro */
+  --z-fire-deep: 140 14 28;
+  --z-gold: 20 100 56;                   /* subtítulos, enlaces, foco, puntos y misiones */
+  --z-gold-hi: 60 160 100;
+  --z-gold-ink: 12 70 38; --z-gold-line: 30 120 70; --z-gold-deep: 12 70 38;
+  --z-amber: 176 70 20;
+  --z-star: 202 138 4; --z-star-ink: 146 64 14; --z-star-line: 202 138 4;
+  --z-glow-a: 230 160 20; --z-glow-b: 220 50 70; --z-glow-c: 40 160 100;
+
+  --campana-badge: rgb(var(--tm-boton));
+  --campana-acento: rgb(var(--z-fire));
+  --campana-nuevo: rgb(var(--z-star));
+  --campana-ico: rgb(var(--z-gold));
+}
+
+/* 2 · Detalles */
+html[data-evento="nochebuena"] *::selection { background: rgb(var(--tm-boton)); color: rgb(var(--tm-on)); }
+/* Cabecera: el logo y el título brillan con los colores del evento */
+html[data-evento="nochebuena"] .glow-logo { filter: drop-shadow(0 0 22px rgb(var(--tm-a) / .55)) drop-shadow(0 0 10px rgb(var(--tm-b) / .3)); }
+html[data-evento="nochebuena"] .glow-text { text-shadow: 0 0 10px rgb(var(--tm-a) / .6), 0 0 26px rgb(var(--tm-b) / .25); }
+html[data-evento="nochebuena"][data-theme="light"] .glow-text { text-shadow: 0 0 14px rgb(var(--tm-a) / .3); }
+html[data-evento="nochebuena"] .photo { background: linear-gradient(135deg, var(--z-hero1), var(--z-bg)); }
+/* Etiqueta de promoción: el degradé del evento con un aro de otro color de luz */
+html[data-evento="nochebuena"] .tag { background: linear-gradient(135deg, rgb(var(--tm-boton)), rgb(var(--tm-boton-hondo))); color: rgb(var(--tm-on));
+  box-shadow: 0 0 0 1px rgb(var(--tm-c) / .85), 0 0 14px rgb(var(--tm-a) / .5), 0 4px 14px rgba(0, 0, 0, .55); }
+/* Botón principal: al pasar el mouse brilla más */
+html[data-evento="nochebuena"] .btn-fire { box-shadow: 0 4px 18px rgb(var(--tm-a) / .45), 0 0 0 1px rgb(var(--tm-c) / .55); }
+html[data-evento="nochebuena"] .btn-fire:hover { box-shadow: 0 6px 26px rgb(var(--tm-a) / .7), 0 0 0 2px rgb(var(--tm-c) / .75); }
+/* Enlace destacado de la barra de secciones («Burgers»): lleva el degradé del botón, así que su letra es la del botón también cuando es el activo o tiene el mouse encima */
+html[data-evento="nochebuena"] .nl.nl-hot { color: rgb(var(--tm-on)); }
+/* Tarjetas al pasar el mouse */
+html[data-evento="nochebuena"] .menu-card:hover { box-shadow: 0 10px 28px -8px rgb(var(--tm-a) / .5), 0 0 18px -4px rgb(var(--tm-b) / .4); }
+/* Controles con relleno del acento claro (modo oscuro): llevan tinta oscura para leerse */
+html[data-evento="nochebuena"]:not([data-theme="light"]) #avatarEdit { color: rgb(var(--tm-tinta)); }
+html[data-evento="nochebuena"]:not([data-theme="light"]) #accBtn.\!text-white { color: rgb(var(--tm-tinta)) !important; }
+/* Contador del carrito: en claro el «dorado» del evento es profundo, así que va con letra blanca */
+html[data-evento="nochebuena"][data-theme="light"] #badge { color: #fff; }
+/* Puntos Z: las barras del medidor y de recompensas van de un color de luz al otro */
+html[data-evento="nochebuena"] :is(.z-meter-fill, .bar-fill) { background-image: linear-gradient(90deg, rgb(var(--tm-a)), rgb(var(--tm-b))); }
+html[data-evento="nochebuena"] .z-meter-fill { box-shadow: 0 0 10px rgb(var(--tm-a) / .5); }
+html[data-evento="nochebuena"]:not([data-theme="light"]) .price-tag { text-shadow: 0 0 14px rgb(var(--tm-a) / .4); }
+/* Campanita: cuando hay avisos nuevos, un brillo del color del evento */
+html[data-evento="nochebuena"] .campana.tiene-avisos { box-shadow: 0 0 12px rgb(var(--tm-a) / .55); }
+
+/* 3 · Emojis en los títulos (reemplazan al ícono de siempre, que se esconde mientras dura el evento) */
+html[data-evento="nochebuena"] :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle) > svg.ico { display: none; }
+html[data-evento="nochebuena"] :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle)::before {
+  display: inline-block; margin-right: .4em; font-size: .8em; line-height: 1; vertical-align: .04em; text-shadow: none; }
+html[data-evento="nochebuena"]:not([data-theme="light"]) :is(section[data-t] h2, #cartTitle, #avisosTitle, #accountTitle, #loginTitle, #registerTitle) { text-shadow: 0 0 20px rgb(var(--tm-a) / .4); }
+html[data-evento="nochebuena"] #burgers h2::before   { content: "🍔"; content: "🍔" / ""; }
+html[data-evento="nochebuena"] #combos h2::before    { content: "🎁"; content: "🎁" / ""; }
+html[data-evento="nochebuena"] #milanesas h2::before { content: "🍽️"; content: "🍽️" / ""; }
+html[data-evento="nochebuena"] #pizzetas h2::before  { content: "🍕"; content: "🍕" / ""; }
+html[data-evento="nochebuena"] #reclutas h2::before  { content: "🌟"; content: "🌟" / ""; }
+html[data-evento="nochebuena"] #minutas h2::before   { content: "🍟"; content: "🍟" / ""; }
+html[data-evento="nochebuena"] #bebidas h2::before   { content: "🥂"; content: "🥂" / ""; }
+html[data-evento="nochebuena"] #info h2::before      { content: "🌙"; content: "🌙" / ""; }
+html[data-evento="nochebuena"] #cartTitle::before     { content: "🛷"; content: "🛷" / ""; }
+html[data-evento="nochebuena"] #avisosTitle::before   { content: "🔔"; content: "🔔" / ""; }
+html[data-evento="nochebuena"] #accountTitle::before  { content: "🎄"; content: "🎄" / ""; }
+html[data-evento="nochebuena"] #loginTitle::before    { content: "🌟"; content: "🌟" / ""; }
+html[data-evento="nochebuena"] #registerTitle::before { content: "🎁"; content: "🎁" / ""; }
+/* «Mi cuenta»: títulos de las secciones (el del historial no tiene id: se lo encuentra por el bloque que le sigue) */
+html[data-evento="nochebuena"] :is(#misionesZ, #zRewardsBox) > h3::before { margin-right: .35em; font-size: .85em; }
+html[data-evento="nochebuena"] #misionesZ > h3::before   { content: "🌟"; content: "🌟" / ""; }
+html[data-evento="nochebuena"] #zRewardsBox > h3::before { content: "💎"; content: "💎" / ""; }
+html[data-evento="nochebuena"] h3:has(+ #orderHistory)::before { content: "🌙"; content: "🌙" / ""; margin-right: .35em; font-size: .85em; }   /* :has() va en regla aparte: si un navegador viejo no la entiende, solo se pierde este emoji */
+
+/* 4 · Cabecera: tubo de luz en el borde de arriba y las brasas de siempre pintadas con los colores del evento (el decorado lo arma event-manager.js) */
+html[data-evento="nochebuena"] header { border-bottom-color: rgb(var(--tm-a) / .7); }
+html[data-evento="nochebuena"] header::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px; pointer-events: none;
+  background: linear-gradient(90deg, rgb(var(--tm-c)), rgb(var(--tm-a)), rgb(var(--tm-b)), rgb(var(--tm-a)), rgb(var(--tm-c)));
+  box-shadow: 0 0 12px 1px rgb(var(--tm-a) / .8); }
+@keyframes parpadeo-nochebuena { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-evento="nochebuena"] header::before { animation: parpadeo-nochebuena 2.8s ease-in-out infinite; }
+}
+html[data-evento="nochebuena"] .ember { background: rgb(var(--tm-a)); box-shadow: 0 0 8px 2px rgb(var(--tm-a) / .75); }
+html[data-evento="nochebuena"] .ember:nth-child(3n) { background: rgb(var(--tm-c)); box-shadow: 0 0 8px 2px rgb(var(--tm-c) / .7); }
+html[data-evento="nochebuena"] .ember:nth-child(3n+1) { background: rgb(var(--tm-b)); box-shadow: 0 0 8px 2px rgb(var(--tm-b) / .7); }
+
+/* 5 · Paneles laterales (Carrito y Avisos): borde y halo del evento solo con el panel ABIERTO (cerrado, inert, espera fuera de pantalla y su sombra se asomaría por el borde derecho) */
+html[data-evento="nochebuena"] :is(#cart, #avisos) { border-left-color: rgb(var(--tm-a) / .65); }
+html[data-evento="nochebuena"] :is(#cart, #avisos):not([inert]) { box-shadow: -16px 0 44px -18px rgb(var(--tm-a) / .6), 0 25px 50px -12px rgba(0, 0, 0, .55); }
+html[data-evento="nochebuena"][data-theme="light"] :is(#cart, #avisos):not([inert]) { box-shadow: -16px 0 40px -18px rgb(var(--tm-a) / .4), 0 25px 50px -12px rgba(0, 0, 0, .25); }
+html[data-evento="nochebuena"] :is(.safe-cart-top, .safe-avisos-top) { border-bottom-color: rgb(var(--tm-a) / .55); }
+html[data-evento="nochebuena"] .safe-cart-bottom { border-top-color: rgb(var(--tm-a) / .55); }
+
+/* 6 · Adornos de la temporada: la tira de adornos en el borde de arriba de cada tarjeta y del pie, un destello que titila al lado de cada título y el brillo que cruza el botón principal (solo CSS: sin clics ni cambios de tamaño) */
+html[data-evento="nochebuena"] { --tm-tira: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 24' width='96' height='24'%3E%3Cpath d='M0 3Q12 13 24 3Q36 13 48 3Q60 13 72 3Q84 13 96 3' fill='none' stroke='%23b58a3a' stroke-width='1.3'/%3E%3Ccircle cx='12' cy='14' r='8' fill='%23ff4d5a' opacity='.28'/%3E%3Crect x='10.7' y='7.4' width='2.6' height='3.4' rx='.6' fill='%235b4a22'/%3E%3Cellipse cx='12' cy='13.6' rx='3' ry='3.7' fill='%23ff4d5a'/%3E%3Ccircle cx='11' cy='12.5' r='.95' fill='%23fff' opacity='.75'/%3E%3Ccircle cx='36' cy='14' r='8' fill='%23ffc845' opacity='.28'/%3E%3Crect x='34.7' y='7.4' width='2.6' height='3.4' rx='.6' fill='%235b4a22'/%3E%3Cellipse cx='36' cy='13.6' rx='3' ry='3.7' fill='%23ffc845'/%3E%3Ccircle cx='35' cy='12.5' r='.95' fill='%23fff' opacity='.75'/%3E%3Ccircle cx='60' cy='14' r='8' fill='%233ddc84' opacity='.28'/%3E%3Crect x='58.7' y='7.4' width='2.6' height='3.4' rx='.6' fill='%235b4a22'/%3E%3Cellipse cx='60' cy='13.6' rx='3' ry='3.7' fill='%233ddc84'/%3E%3Ccircle cx='59' cy='12.5' r='.95' fill='%23fff' opacity='.75'/%3E%3Ccircle cx='84' cy='14' r='8' fill='%23ffc845' opacity='.28'/%3E%3Crect x='82.7' y='7.4' width='2.6' height='3.4' rx='.6' fill='%235b4a22'/%3E%3Cellipse cx='84' cy='13.6' rx='3' ry='3.7' fill='%23ffc845'/%3E%3Ccircle cx='83' cy='12.5' r='.95' fill='%23fff' opacity='.75'/%3E%3C/svg%3E"); --tm-tira-w: 72px; --tm-tira-h: 18px; }
+html[data-evento="nochebuena"] .menu-card { position: relative; }
+html[data-evento="nochebuena"] .menu-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: var(--tm-tira-h); pointer-events: none; border-radius: inherit;
+  background: var(--tm-tira) repeat-x 0 0 / var(--tm-tira-w) var(--tm-tira-h); }
+html[data-evento="nochebuena"] footer { position: relative; }
+html[data-evento="nochebuena"] footer::before { content: ""; position: absolute; top: -1px; left: 0; right: 0; height: var(--tm-tira-h); pointer-events: none; background: var(--tm-tira) repeat-x 0 0 / var(--tm-tira-w) var(--tm-tira-h); }
+html[data-evento="nochebuena"] section[data-t] h2 { position: relative; }
+html[data-evento="nochebuena"] section[data-t] h2::after { content: ""; position: absolute; left: calc(50% - .25em); top: -.5em; width: .5em; height: .5em; pointer-events: none; background: rgb(var(--tm-a)); clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }   /* corona del título: centrada arriba, fuera del flujo (no le quita lugar ni lo parte en dos líneas) y en el hueco de 56 px que ya hay entre secciones */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-evento="nochebuena"] section[data-t] h2::after { animation: tm-titila 2.6s cubic-bezier(.42, 0, .58, 1) infinite alternate; }
+  html[data-evento="nochebuena"] .btn-fire { background-image: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / .42) 50%, transparent 62%), linear-gradient(135deg, rgb(var(--z-btn-a)), rgb(var(--z-btn-b)));
     background-size: 260% 100%, 100% 100%; background-repeat: no-repeat; background-position: 160% 0, 0 0; animation: tm-brillo 6.5s linear infinite; }
 }
 
