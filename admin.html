@@ -95,6 +95,7 @@
       <button type="button" class="btn" data-modo="codigos" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-ticket"/></svg><span>Códigos</span></button>
       <button type="button" class="btn" data-modo="stock" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-utensils"/></svg><span>Stock</span></button>
       <button type="button" class="btn" data-modo="local" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-store"/></svg><span>Local</span></button>
+      <button type="button" class="btn" data-modo="precios" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-ticket"/></svg><span>Precios</span></button>
     </nav>
     <div class="herramientas">
       <span id="reloj" class="reloj" aria-label="Hora de Montevideo"></span>
@@ -146,6 +147,17 @@
     <summary>Cancelados <b id="cNcancelado">0</b></summary>
     <div id="lCancelado" class="lista"></div>
   </details>
+
+  <!-- ═══ Precios y productos ocultos ═══ -->
+  <section id="panelPrecios" class="stock precios" aria-labelledby="prTitulo">
+    <div class="caja">
+      <h3 id="prTitulo">Precios y productos</h3>
+      <p class="suave chico">Escribí el precio nuevo y tocá «Guardar». «Ocultar» saca el producto de la web. Se actualiza en alrededor de 1 minuto.</p>
+      <p id="prEstado" class="suave chico" role="status"></p>
+      <p id="prError" class="error" role="alert"></p>
+    </div>
+    <div id="prLista" class="stock-lista"></div>
+  </section>
 
   <!-- ═══ Local: abrir o cerrar a mano (vence solo a las 06:00) ═══ -->
   <section id="panelLocal" class="local" aria-labelledby="loTitulo">

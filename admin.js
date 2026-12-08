@@ -96,7 +96,7 @@ const cargarFirebase = async () => {
   const db = storeLib.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });   // si el wifi de la cocina o un proxy corta las conexiones persistentes, pasa solo a long-polling
   return (fb = { auth, db, onAuthStateChanged: authLib.onAuthStateChanged, signInWithEmailAndPassword: authLib.signInWithEmailAndPassword, signOut: authLib.signOut,
                  doc: storeLib.doc, getDoc: storeLib.getDoc, getDocs: storeLib.getDocs, setDoc: storeLib.setDoc, updateDoc: storeLib.updateDoc, deleteDoc: storeLib.deleteDoc, collection: storeLib.collection, query: storeLib.query, where: storeLib.where,
-                 orderBy: storeLib.orderBy, limit: storeLib.limit, onSnapshot: storeLib.onSnapshot, serverTimestamp: storeLib.serverTimestamp, arrayUnion: storeLib.arrayUnion, arrayRemove: storeLib.arrayRemove, Timestamp: storeLib.Timestamp });
+                 orderBy: storeLib.orderBy, limit: storeLib.limit, onSnapshot: storeLib.onSnapshot, serverTimestamp: storeLib.serverTimestamp, arrayUnion: storeLib.arrayUnion, arrayRemove: storeLib.arrayRemove, deleteField: storeLib.deleteField, Timestamp: storeLib.Timestamp });
 };
 const errorLogin = e => {
   switch ((e && e.code) || '') {
@@ -389,7 +389,7 @@ $('pestanas').addEventListener('click', e => { const b = e.target.closest('butto
 let ticTac = 0;
 const iniciarTablero = () => {
   pararTablero();
-  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal();
+  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta();
   const tic = () => { $('reloj').textContent = hhmm(Date.now()); actualizarEdades(); pintarLocal(); if (Date.now() - escuchaDesde > RENOVAR_ESCUCHA_MS) escuchar(); };
   tic(); ticTac = setInterval(tic, 15000);
   window.addEventListener('online', alVolverLaRed); window.addEventListener('offline', alPerderLaRed);
@@ -402,7 +402,7 @@ function pararTablero() {
   window.removeEventListener('online', alVolverLaRed); window.removeEventListener('offline', alPerderLaRed);
   pedidos.clear(); vistos.clear(); sinVer.clear(); enEspera.clear(); movidos.clear(); tarjetas.clear(); sembrado = false; reintentoN = 0;
   ESTADOS.forEach(k => $(COLUMNA[k]).replaceChildren());
-  pararStock(); pararLocal(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
+  pararStock(); pararLocal(); pararCarta(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
 }
 
 // ───────────────────────── 7) Códigos de Puntos Z ─────────────────────────
@@ -752,6 +752,101 @@ $('loOpciones').addEventListener('click', async e => {
     $('loError').textContent = errorLocal(err); avisar('No se pudo cambiar el estado del local', true);
   }
 });
+
+// ───────────────────────── Precios y productos ocultos ─────────────────────────
+// config/carta = { precios: { nombre: pesos }, ocultos: [nombres], actualizadoEn, actualizadoPor }. Solo se guardan los precios que cambiaron.
+// ⚠️ PRECIO_ORIGINAL repite los precios de MENU (app.js): si se cambian allá, se cambian acá.
+const PRECIO_ORIGINAL = {
+  'Z18 Original': 369, 'Clásica 18': 379, 'Smash': 419, 'The Bunker': 499, 'Crispy BBQ': 529,
+  'Combo Z18 Original': 445, 'Combo Clásica 18': 455, 'Combo Smash': 495, 'Combo The Bunker': 575, 'Combo Crispy BBQ': 605, 'Combo Salchipapa Z18': 466,
+  'Napolitana al plato con papas fritas': 520, 'Napolitana al plato para 2 personas': 990, 'Milanesa al plato con cheddar y panceta': 520, 'Milanesa para 2 con cheddar y panceta': 990,
+  'Pizza al molde (sólo salsa)': 300, 'Pizza al molde con muzzarella': 370, 'Súper Promo Pizzeta': 730, 'Súper Promo Dupla': 790,
+  'Z-Junior Burger': 299, 'Z-Junior Nuggets': 289,
+  'Papas fritas': 180, 'Papas con cheddar y bacon': 230, 'Salchipapa Z18': 390,
+  'Coca-Cola 600 ml': 90, 'Coca-Cola 1.5 L': 180, 'Smith44 (473 ml)': 90,
+  'Medallón extra (100 g)': 60, 'Huevo frito': 30, 'Bacon crocante': 40, 'Queso cheddar': 40, 'Mejora de papas: cheddar y bacon': 50
+};
+let carta = { precios: {}, ocultos: new Set() }, cartaBaja = null, cartaLista = false;
+const refCarta = () => fb.doc(fb.db, 'config', 'carta');
+const filasPrecio = new Map();
+const precioDe = n => carta.precios[n] || PRECIO_ORIGINAL[n];
+const pintarCarta = () => {
+  filasPrecio.forEach((f, n) => {
+    const oc = carta.ocultos.has(n);
+    if (document.activeElement !== f.campo && !f.tocado) f.campo.value = precioDe(n);
+    f.nota.textContent = carta.precios[n] ? `Original: ${dinero(PRECIO_ORIGINAL[n])}` : '';
+    f.ver.textContent = oc ? 'Mostrar' : 'Ocultar';
+    f.ver.setAttribute('aria-pressed', String(oc));
+    f.fila.classList.toggle('oculto', oc);
+    f.campo.disabled = f.guardar.disabled = f.ver.disabled = !cartaLista;
+  });
+};
+const armarCarta = () => {
+  if (filasPrecio.size) return;
+  CARTA_STOCK.forEach(([grupo, nombres]) => {
+    const filas = nombres.map(n => {
+      const campo = el('input', { type: 'number', inputmode: 'numeric', min: 1, max: 100000, step: 1, 'aria-label': `Precio de ${n}`, disabled: true });
+      const guardar = el('button', { type: 'submit', class: 'btn chico', disabled: true }, 'Guardar');
+      const ver = el('button', { type: 'button', class: 'btn chico', disabled: true, onclick: () => cambiarVisible(n) }, 'Ocultar');
+      const nota = el('small', { class: 'suave' });
+      // la mejora de papas no es un producto de la carta: no se puede ocultar (para no ofrecerla, marcala agotada en Stock)
+      const fila = el('form', { class: 'pr-item', novalidate: true, dataset: { nombre: n } }, el('span', null, n, nota), el('div', { class: 'pr-acciones' }, '$', campo, guardar, n.startsWith('Mejora') ? null : ver));
+      const f = { fila, campo, guardar, ver, nota, tocado: false };
+      campo.addEventListener('input', () => { f.tocado = true; });
+      fila.addEventListener('submit', e => { e.preventDefault(); cambiarPrecio(n); });
+      filasPrecio.set(n, f);
+      return fila;
+    });
+    $('prLista').append(el('section', { class: 'caja' }, el('h3', null, grupo), ...filas));
+  });
+};
+const errorCarta = e => (e && e.code === 'permission-denied'
+  ? 'Firebase no lo permitió. Falta publicar las reglas de Precios en Firebase → Firestore → Reglas.'
+  : 'No se pudo conectar. Revisá internet y volvé a entrar.');
+const escucharCarta = () => {
+  pararCarta(); armarCarta();
+  $('prEstado').textContent = 'Cargando…';
+  cartaBaja = fb.onSnapshot(refCarta(), { includeMetadataChanges: true }, snap => {
+    const d = snap.exists() ? snap.data() : {};
+    carta = { precios: d.precios || {}, ocultos: new Set(d.ocultos || []) }; cartaLista = true;
+    pintarCarta();
+    $('prError').textContent = '';
+    $('prEstado').textContent = snap.metadata.hasPendingWrites ? 'Guardando… (todavía no llegó a la web)'
+      : snap.metadata.fromCache ? 'Sin conexión: puede no estar al día.' : 'Al día';
+  }, e => { console.error('[Z18 carta] No se pudo leer:', e); $('prEstado').textContent = ''; $('prError').textContent = errorCarta(e); });
+};
+function pararCarta() {
+  if (cartaBaja) { cartaBaja(); cartaBaja = null; }
+  carta = { precios: {}, ocultos: new Set() }; cartaLista = false;
+  filasPrecio.forEach(f => { f.tocado = false; });
+  pintarCarta();
+}
+const escribirCarta = async (datos, n) => {
+  $('prError').textContent = '';
+  try {
+    await fb.setDoc(refCarta(), { ...datos, actualizadoEn: fb.serverTimestamp(), actualizadoPor: usuario.uid }, { merge: true });
+    return true;
+  } catch (e) {
+    console.error('[Z18 carta] No se pudo guardar:', e);
+    $('prError').textContent = errorCarta(e); avisar(`No se pudo cambiar «${n}»`, true);
+    return false;
+  }
+};
+const cambiarPrecio = async n => {
+  const f = filasPrecio.get(n), nuevo = Number(f.campo.value), antes = precioDe(n);
+  if (!usuario || !cartaLista) return;
+  if (!Number.isInteger(nuevo) || nuevo < 1 || nuevo > 100000) { avisar('El precio tiene que ser un número entero mayor que 0', true); return; }
+  if (nuevo === antes) { f.tocado = false; return; }
+  if (!window.confirm(`${n}: ¿cambiar de ${dinero(antes)} a ${dinero(nuevo)}?`)) { f.tocado = false; f.campo.value = antes; return; }
+  f.tocado = false;
+  if (await escribirCarta({ precios: { [n]: nuevo === PRECIO_ORIGINAL[n] ? fb.deleteField() : nuevo } }, n)) avisar(`${n}: ahora ${dinero(nuevo)}`);
+};
+const cambiarVisible = n => {
+  if (!usuario || !cartaLista) return;
+  const ocultar = !carta.ocultos.has(n);
+  if (ocultar && !window.confirm(`¿Ocultar «${n}» de la web?`)) return;
+  escribirCarta({ ocultos: (ocultar ? fb.arrayUnion : fb.arrayRemove)(n) }, n);
+};
 
 // ───────────────────────── 8) Arranque ─────────────────────────
 const arrancar = async () => {

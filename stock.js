@@ -1,4 +1,5 @@
 /* Z18 · Stock (Actualización 1) y local abierto/cerrado a mano (Actualización 2: documento config/local = { modo, hasta })
+   y precios / productos ocultos (Actualización 3: documento config/carta = { precios: { nombre: pesos }, ocultos: [] })
    El personal marca productos como agotados en admin.html → documento config/stock de Firestore: { agotados: ['Smash', …] }.
    Acá la web lo lee (sin cargar el SDK de Firebase: una sola consulta liviana), lo repasa cada minuto mientras está a la vista,
    y apaga los botones de lo agotado. Si la consulta falla, la web sigue igual que siempre: nunca frena un pedido por un error.
@@ -18,6 +19,35 @@
     modoVisto = m;
     document.dispatchEvent(new CustomEvent('z18:local'));
   };
+
+  const URL_CARTA = URL_STOCK.replace('/config/stock?', '/config/carta?');
+  const CLAVE_CARTA = 'z18_carta';                     // la última carta leída: así al abrir no se ven un instante los precios viejos
+  let carta = { precios: {}, ocultos: [] }, pidiendoCarta = null;
+  const limpiaCarta = c => ({
+    precios: Object.fromEntries(Object.entries((c && c.precios) || {}).filter(([, p]) => Number.isInteger(p) && p > 0 && p <= 100000)),
+    ocultos: (Array.isArray(c && c.ocultos) ? c.ocultos : []).filter(n => typeof n === 'string').sort()
+  });
+  try { carta = limpiaCarta(JSON.parse(localStorage.getItem(CLAVE_CARTA))); } catch (e) {}
+  const aplicarCarta = nueva => {
+    const c = limpiaCarta(nueva);
+    if (JSON.stringify(c) === JSON.stringify(carta)) return;
+    carta = c;
+    try { localStorage.setItem(CLAVE_CARTA, JSON.stringify(c)); } catch (e) {}
+    document.dispatchEvent(new CustomEvent('z18:carta'));
+  };
+  const actualizarCarta = () => pidiendoCarta || (pidiendoCarta = fetch(URL_CARTA, { cache: 'no-store' })
+    .then(async r => {
+      if (r.status === 404) return aplicarCarta({});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const f = (await r.json()).fields || {};
+      const precios = ((f.precios || {}).mapValue || {}).fields || {};
+      aplicarCarta({
+        precios: Object.fromEntries(Object.entries(precios).map(([n, v]) => [n, Number(v.integerValue)])),
+        ocultos: ((((f.ocultos || {}).arrayValue || {}).values) || []).map(v => v.stringValue)
+      });
+    })
+    .catch(e => console.warn('[Z18 carta] No se pudieron leer los precios:', e.message))
+    .finally(() => { pidiendoCarta = null; }));
 
   const css = document.createElement('style');
   css.textContent = '[data-add].z18-agotado{opacity:.55;cursor:not-allowed;filter:grayscale(1)}'
@@ -77,9 +107,9 @@
     .catch(e => console.warn('[Z18 stock] No se pudo leer el stock:', e.message))
     .finally(() => { pidiendo = null; }));
 
-  const actualizar = () => Promise.all([actualizarStock(), actualizarLocal()]);
+  const actualizar = () => Promise.all([actualizarStock(), actualizarLocal(), actualizarCarta()]);
 
-  window.Z18Stock = { agotado, actualizar, pintar, modoLocal };
+  window.Z18Stock = { agotado, actualizar, pintar, modoLocal, carta: () => carta };
 
   const arrancar = () => {
     pintar(); actualizar();

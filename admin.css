@@ -139,6 +139,14 @@ input:focus-visible { outline: 3px solid var(--oro); outline-offset: 1px; border
 #vTablero[data-modo="stock"] #pestanas, #vTablero[data-modo="stock"] #tablero, #vTablero[data-modo="stock"] #cancelados { display: none !important; }
 #vTablero:not([data-modo="stock"]) #panelStock { display: none; }
 .modos { flex-wrap: wrap; }
+#vTablero[data-modo="precios"] #pestanas, #vTablero[data-modo="precios"] #tablero, #vTablero[data-modo="precios"] #cancelados { display: none !important; }
+#vTablero:not([data-modo="precios"]) #panelPrecios { display: none; }
+.pr-item { display: grid; gap: .4rem; padding: .6rem .8rem; background: var(--panel2); border: 1px solid var(--borde); border-radius: 10px; }
+.pr-item > span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
+.pr-item.oculto { border-color: #8a3a3a; }
+.pr-item.oculto > span { opacity: .6; text-decoration: line-through; }
+.pr-acciones { display: flex; align-items: center; gap: .4rem; }
+.pr-acciones input { flex: 1; min-width: 0; min-height: 2.25rem; padding: .3rem .6rem; font: inherit; color: var(--texto); background: #0e1115; border: 1px solid var(--borde2); border-radius: 8px; }
 #vTablero[data-modo="local"] #pestanas, #vTablero[data-modo="local"] #tablero, #vTablero[data-modo="local"] #cancelados { display: none !important; }
 #vTablero:not([data-modo="local"]) #panelLocal { display: none; }
 .local { display: grid; padding: 1rem; }

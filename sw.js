@@ -15,7 +15,7 @@
        self.addEventListener('install', () => self.skipWaiting());
        self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).then(() => self.registration.unregister())));
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
-const CACHE = 'z18-v3';
+const CACHE = 'z18-v4';
 const ESPERA_RED = 3500;                                   // milisegundos que se le da a internet antes de mostrar la copia guardada
 // Lo que se guarda desde la primera visita (para que abra sin señal). Un archivo que falte no frena a los demás.
 const NUCLEO = ['./', 'index.html', 'tailwind.css', 'styles.css', 'app.js', 'event-manager.js', 'cocina.js', 'stock.js', 'logo.webp', 'logo-navidad.webp', 'manifest.webmanifest', 'icon-192.png'];

@@ -349,20 +349,20 @@ const CARTA_GOOGLE = [
   ['burgers', ['burgers']], ['combos', ['combos']], ['milanesas', ['milas']], ['pizzetas', ['pizzas', 'promos']],
   ['reclutas', ['kids']], ['minutas', ['minutas']], ['bebidas', ['drinks'], 'Bebidas'], ['bebidas', ['extras'], 'Extras']
 ];
-try {
+const pintarCartaGoogle = () => { try {
   const ldEl = $('ldRestaurante'), ld = JSON.parse(ldEl.textContent);
   ld.hasMenu.hasMenuSection = CARTA_GOOGLE.map(([sec, claves, nombre]) => {
     const t = $(sec).dataset;
     return {
       '@type': 'MenuSection', name: nombre || t.t, ...(!nombre && t.s ? { description: t.s } : {}),
-      hasMenuItem: claves.flatMap(k => MENU[k]).map(it => {
+      hasMenuItem: claves.flatMap(k => MENU[k]).filter(it => !oculto(Array.isArray(it) ? it[0] : it.n)).map(it => {
         const [n, p, d] = Array.isArray(it) ? it : [it.n, it.p, it.d];          // los extras son pares [nombre, precio]
         return { '@type': 'MenuItem', name: n, ...(d ? { description: d } : {}), offers: { '@type': 'Offer', price: String(p), priceCurrency: 'UYU' } };
       })
     };
   });
   ldEl.textContent = JSON.stringify(ld);
-} catch (err) { console.warn('[Z18] No se pudo actualizar la carta para Google (queda la copia de index.html):', err); }
+} catch (err) { console.warn('[Z18] No se pudo actualizar la carta para Google (queda la copia de index.html):', err); } };
 
 /* ── PUNTOS Z · catálogo de recompensas ───────────────────────────────────────────────
    Regla del programa: cada $25 de compra = 1 Punto Z (Z18 entrega un código con los puntos de cada pedido).
@@ -413,7 +413,8 @@ const productoDe = n => {
   const base = n.replace(REWARD_SUFFIX, ''), r = RECOMPENSAS_Z.find(x => x.name === base);
   return r ? (r.menu || r.stock || base) : base;
 };
-const sinStock = n => !!(window.Z18Stock && window.Z18Stock.agotado(productoDe(n)));
+const oculto = n => !!(window.Z18Stock && window.Z18Stock.carta().ocultos.includes(productoDe(n)));
+const sinStock = n => !!(window.Z18Stock && window.Z18Stock.agotado(productoDe(n))) || oculto(n);   // oculto tampoco se puede pedir
 const agotadosEnCarrito = () => Object.keys(cart).filter(sinStock);
 const cerradoAMano = () => !!(window.Z18Stock && window.Z18Stock.modoLocal() === 'cerrado');
 const avisarCerrado = () => {                           // true = el local está cerrado a mano: no se envían pedidos
@@ -454,7 +455,7 @@ const updateSend = () => { $('send').href = count() ? waRaw(orderText()) : '#'; 
 const line = ([n, q]) => `
   <div class="panel !p-3">
     <div class="flex items-start justify-between gap-3"><p class="font-semibold leading-snug text-ink">${n}</p><b class="shrink-0 text-fire">${money(PRICE[n] * q)}</b></div>
-    ${sinStock(n) ? '<p class="mt-1 text-xs font-bold text-fire" role="status">AGOTADO: quitalo para poder enviar el pedido.</p>' : ''}
+    ${sinStock(n) ? '<p class="mt-1 text-xs font-bold text-fire" role="status">NO DISPONIBLE (agotado): quitalo para poder enviar el pedido.</p>' : ''}
     <div class="mt-2 flex items-center justify-between">
       <span class="text-xs text-muted">${money(PRICE[n])} c/u</span>
       <div class="flex items-center gap-2">
@@ -1062,7 +1063,7 @@ const openUpsell = () => {
   if (papas === 'comunes') {
     if (rejectCountA >= 2 || cart[UPSELL_A_NAME] || sinStock(UPSELL_A_NAME)) return false;
     activeUpsell = 'A';
-    $('upsellText').innerHTML = `¿Deseas agregar <b class="text-ink">Cheddar y Bacon</b> a tus papas por <b class="text-gold">${money(UPSELL_A_PRICE)}</b>?`;
+    $('upsellText').innerHTML = `¿Deseas agregar <b class="text-ink">Cheddar y Bacon</b> a tus papas por <b class="text-gold">${money(PRICE[UPSELL_A_NAME])}</b>?`;
   } else if (papas === 'ninguna') {
     if (rejectCountB >= 2 || sinStock(UPSELL_B_NAME)) return false;
     activeUpsell = 'B';
@@ -1445,7 +1446,7 @@ const rewardCard = r => {
     ${visual}
     <div class="flex flex-1 flex-col p-3">
       <h4 class="text-sm font-bold leading-snug text-ink">${nameHtml(r)}</h4>
-      <p class="text-xs text-muted">Valor ${money(r.value)}</p>
+      <p class="text-xs text-muted">Valor ${money(PRICE[r.menu || r.stock] || r.value)}</p>
       <p class="mt-1 font-display text-2xl leading-none text-gold">${r.cost} <span class="text-sm">Pts</span></p>
       <div class="mt-2 h-2 overflow-hidden rounded-full bg-hairline/40" role="progressbar" aria-label="Progreso para ${nameHtml(r)}" aria-valuenow="${Math.min(puntosZ, r.cost)}" aria-valuemin="0" aria-valuemax="${r.cost}"><div class="bar-fill h-full rounded-full bg-gold transition-[width]" data-w="${pct}"></div></div>
       <p class="mt-1 text-[11px] font-semibold ${ok ? 'text-gold' : 'text-muted'}">${ok ? '¡Ya podés canjearla!' : `Te faltan ${r.cost - puntosZ} Pts`}</p>
@@ -2324,3 +2325,30 @@ if ('serviceWorker' in navigator) addEventListener('load', () => { navigator.ser
 
 syncInstalar();
 pintarSiempre();
+
+/* ══════════════════════════════ PRECIOS Y PRODUCTOS OCULTOS (panel → config/carta, lo lee stock.js) ══════════════════════════════
+   Los precios de MENU siguen siendo los «originales»; el panel solo guarda los que se cambiaron. Si no se puede leer, quedan los originales. */
+const ITEMS_CARTA = Object.entries(MENU).filter(([k]) => k !== 'gustos').flatMap(([, v]) => v);
+const nombreItem = it => (Array.isArray(it) ? it[0] : it.n);
+const PRECIO_ORIGINAL = Object.fromEntries([...ITEMS_CARTA.map(it => [nombreItem(it), Array.isArray(it) ? it[1] : it.p]), [UPSELL_A_NAME, UPSELL_A_PRICE]]);
+const ponerCarta = (avisar = false) => {
+  const cambiados = (window.Z18Stock && window.Z18Stock.carta().precios) || {};
+  const enCarrito = total();
+  ITEMS_CARTA.forEach(it => { const n = nombreItem(it), p = cambiados[n] || PRECIO_ORIGINAL[n]; if (Array.isArray(it)) it[1] = p; else it.p = p; PRICE[n] = p; });
+  PRICE[UPSELL_A_NAME] = cambiados[UPSELL_A_NAME] || UPSELL_A_PRICE;
+  document.querySelectorAll('[data-add]').forEach(b => {
+    const n = decodeURIComponent(b.dataset.add), caja = b.closest('.menu-card') || b.closest('li');
+    if (!caja) return;
+    const etiqueta = caja.querySelector('.price-tag'), consulta = caja.querySelector('a[href^="https://wa.me/"]');
+    if (etiqueta) etiqueta.textContent = money(PRICE[n]);
+    if (consulta) consulta.href = wa(`${n} (${money(PRICE[n])})`);
+    caja.style.display = oculto(n) ? 'none' : '';
+  });
+  pintarCartaGoogle();
+  renderCart();
+  pintarSiempre();
+  if ($('zRewards').children.length) renderRecompensas();
+  if (avisar && count() && total() !== enCarrito) toast(`Se actualizaron los precios. Tu total ahora es ${money(total())}.`, 4500);
+};
+document.addEventListener('z18:carta', () => ponerCarta(true));
+ponerCarta();
