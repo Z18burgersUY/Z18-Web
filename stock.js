@@ -1,4 +1,4 @@
-/* Z18 · Stock (Actualización 1)
+/* Z18 · Stock (Actualización 1) y local abierto/cerrado a mano (Actualización 2: documento config/local = { modo, hasta })
    El personal marca productos como agotados en admin.html → documento config/stock de Firestore: { agotados: ['Smash', …] }.
    Acá la web lo lee (sin cargar el SDK de Firebase: una sola consulta liviana), lo repasa cada minuto mientras está a la vista,
    y apaga los botones de lo agotado. Si la consulta falla, la web sigue igual que siempre: nunca frena un pedido por un error.
@@ -6,8 +6,18 @@
 (() => {
   'use strict';
   const URL_STOCK = 'https://firestore.googleapis.com/v1/projects/z18-web-64b28/databases/(default)/documents/config/stock?key=AIzaSyADbG0ywKt-RAsaExZsGJ6dVXdI5iMsTkE';
+  const URL_LOCAL = URL_STOCK.replace('/config/stock?', '/config/local?');
   const CADA_MS = 60000;
-  let agotados = new Set(), pidiendo = null;
+  let agotados = new Set(), pidiendo = null, pidiendoLocal = null, manual = { modo: 'auto', hasta: 0 }, modoVisto = 'auto';
+
+  // 'abierto' | 'cerrado' | 'auto'. Un cambio manual vence solo (hasta): después manda el horario de siempre.
+  const modoLocal = () => (Date.now() < manual.hasta && (manual.modo === 'abierto' || manual.modo === 'cerrado') ? manual.modo : 'auto');
+  const revisarLocal = () => {
+    const m = modoLocal();
+    if (m === modoVisto) return;
+    modoVisto = m;
+    document.dispatchEvent(new CustomEvent('z18:local'));
+  };
 
   const css = document.createElement('style');
   css.textContent = '[data-add].z18-agotado{opacity:.55;cursor:not-allowed;filter:grayscale(1)}'
@@ -43,7 +53,20 @@
     document.dispatchEvent(new CustomEvent('z18:stock'));
   };
 
-  const actualizar = () => pidiendo || (pidiendo = fetch(URL_STOCK, { cache: 'no-store' })
+  const actualizarLocal = () => pidiendoLocal || (pidiendoLocal = fetch(URL_LOCAL, { cache: 'no-store' })
+    .then(async r => {
+      if (r.status === 404) manual = { modo: 'auto', hasta: 0 };
+      else {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const f = (await r.json()).fields || {};
+        manual = { modo: (f.modo || {}).stringValue || 'auto', hasta: Number((f.hasta || {}).integerValue) || 0 };
+      }
+      revisarLocal();
+    })
+    .catch(e => console.warn('[Z18 local] No se pudo leer si el local está abierto:', e.message))
+    .finally(() => { pidiendoLocal = null; }));
+
+  const actualizarStock = () => pidiendo || (pidiendo = fetch(URL_STOCK, { cache: 'no-store' })
     .then(async r => {
       if (r.status === 404) return aplicar([]);                    // todavía nunca se marcó nada
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -54,13 +77,16 @@
     .catch(e => console.warn('[Z18 stock] No se pudo leer el stock:', e.message))
     .finally(() => { pidiendo = null; }));
 
-  window.Z18Stock = { agotado, actualizar, pintar };
+  const actualizar = () => Promise.all([actualizarStock(), actualizarLocal()]);
+
+  window.Z18Stock = { agotado, actualizar, pintar, modoLocal };
 
   const arrancar = () => {
     pintar(); actualizar();
     setInterval(() => { if (!document.hidden) actualizar(); }, CADA_MS);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) actualizar(); });
     window.addEventListener('online', actualizar);
+    setInterval(revisarLocal, 15000);                              // vence solo aunque no haya internet
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar); else arrancar();
 })();

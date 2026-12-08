@@ -192,7 +192,10 @@ const pintarEstadoLocal = () => {
   if (!el) return;                                                     // un index.html sin el indicador: no pasa nada
   clearTimeout(estadoTimer);
   try {
-    const ahora = Date.now(), e = estadoLocal(ahora), t = textoEstado(e, ahora), firma = `${t.estado}|${t.titulo}|${t.detalle}`;
+    const ahora = Date.now(), e = estadoLocal(ahora), m = window.Z18Stock ? window.Z18Stock.modoLocal() : 'auto';
+    const t = m === 'cerrado' ? { estado: 'cerrado', titulo: 'Cerrado por ahora', detalle: 'No estamos tomando pedidos' }
+      : m === 'abierto' ? { estado: 'abierto', titulo: 'Abierto · tomando pedidos', detalle: 'Podés hacer tu pedido' }
+      : textoEstado(e, ahora), firma = `${t.estado}|${t.titulo}|${t.detalle}`;
     if (firma !== estadoFirma) {                                       // solo se toca la pantalla si algo cambió (el lector de pantalla no repite lo mismo)
       estadoFirma = firma; el.dataset.estado = t.estado; $('estadoTitulo').textContent = t.titulo; $('estadoDetalle').textContent = t.detalle;
     }
@@ -203,6 +206,7 @@ const pintarEstadoLocal = () => {
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pintarEstadoLocal(); });   // al volver a la pestaña (o despertar el celular) puede haber cambiado
 addEventListener('pageshow', e => { if (e.persisted) pintarEstadoLocal(); });                         // volver con «atrás» desde la caché del navegador
+document.addEventListener('z18:local', pintarEstadoLocal);
 pintarEstadoLocal();
 
 /* ================= 3) PLANTILLAS ================= */
@@ -411,6 +415,13 @@ const productoDe = n => {
 };
 const sinStock = n => !!(window.Z18Stock && window.Z18Stock.agotado(productoDe(n)));
 const agotadosEnCarrito = () => Object.keys(cart).filter(sinStock);
+const cerradoAMano = () => !!(window.Z18Stock && window.Z18Stock.modoLocal() === 'cerrado');
+const avisarCerrado = () => {                           // true = el local está cerrado a mano: no se envían pedidos
+  if (!cerradoAMano()) return false;
+  renderCart(); setCart(true);
+  toast('Ahora estamos cerrados y no tomamos pedidos. Tu carrito queda guardado.', 4500);
+  return true;
+};
 const avisarAgotados = () => {                          // true = no se puede enviar todavía
   const faltan = agotadosEnCarrito();
   if (!faltan.length) return false;
@@ -464,7 +475,8 @@ const renderCart = () => {
   $('sub').textContent = $('total').textContent = money(total());
   $('clear').hidden = !c;
   $('cartDatos').hidden = !c;                         // sin productos no hay datos de entrega que pedir
-  $('send').classList.toggle('opacity-40', !c);
+  $('send').classList.toggle('opacity-40', !c || cerradoAMano());
+  if ($('cerradoAviso')) $('cerradoAviso').hidden = !cerradoAMano();
   $('send').classList.toggle('pointer-events-none', !c);
   $('send').setAttribute('aria-disabled', String(!c));
   updateSend();
@@ -528,6 +540,7 @@ $('cartBtn').onclick = () => setCart(true);
 $('cartClose').onclick = $('overlay').onclick = () => setCart(false);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cart').inert && $('clearModal').classList.contains('hidden')) setCart(false); });
 $('note').addEventListener('input', updateSend);
+document.addEventListener('z18:local', () => renderCart());
 document.addEventListener('z18:stock', () => { renderCart(); if ($('zRewards').children.length) renderRecompensas(); });
 
 /* ── DATOS DE ENTREGA ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1027,7 +1040,7 @@ const avisarCocina = () => {
   } catch (e) { console.error('[Z18] No se pudo avisar a la cocina:', e); return ''; }
 };
 const goToWhatsApp = () => {
-  if (avisarAgotados()) return;
+  if (avisarCerrado() || avisarAgotados()) return;
   updateSend();
   const snap = { items: Object.entries(cart).map(([n, q]) => ({ n, q, p: PRICE[n] })), total: total(), note: $('note').value.trim() };
   if (snap.items.length) guardarUltimo(snap);                           // «Lo de siempre»: el último pedido queda en este celular (sección «LO DE SIEMPRE»)
@@ -1078,7 +1091,7 @@ const acceptUpsell = () => {
 $('send').addEventListener('click', e => {
   if (!count()) return;                      // carrito vacío: el botón ya está deshabilitado
   e.preventDefault();
-  if (avisarAgotados()) return;
+  if (avisarCerrado() || avisarAgotados()) return;
   if (!validarEntrega(true)) { toast('Completá tus datos para enviar el pedido.', 2600); return; }   // sin nombre, teléfono y entrega la cocina no puede preparar ni entregar
   if (!openUpsell()) goToWhatsApp();          // ofertas bloqueadas o ya agregadas: directo a WhatsApp
 });

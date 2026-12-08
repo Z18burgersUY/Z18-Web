@@ -389,8 +389,8 @@ $('pestanas').addEventListener('click', e => { const b = e.target.closest('butto
 let ticTac = 0;
 const iniciarTablero = () => {
   pararTablero();
-  pintarRed('conectando'); escuchar(); escucharStock();
-  const tic = () => { $('reloj').textContent = hhmm(Date.now()); actualizarEdades(); if (Date.now() - escuchaDesde > RENOVAR_ESCUCHA_MS) escuchar(); };
+  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal();
+  const tic = () => { $('reloj').textContent = hhmm(Date.now()); actualizarEdades(); pintarLocal(); if (Date.now() - escuchaDesde > RENOVAR_ESCUCHA_MS) escuchar(); };
   tic(); ticTac = setInterval(tic, 15000);
   window.addEventListener('online', alVolverLaRed); window.addEventListener('offline', alPerderLaRed);
 };
@@ -402,7 +402,7 @@ function pararTablero() {
   window.removeEventListener('online', alVolverLaRed); window.removeEventListener('offline', alPerderLaRed);
   pedidos.clear(); vistos.clear(); sinVer.clear(); enEspera.clear(); movidos.clear(); tarjetas.clear(); sembrado = false; reintentoN = 0;
   ESTADOS.forEach(k => $(COLUMNA[k]).replaceChildren());
-  pararStock(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
+  pararStock(); pararLocal(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
 }
 
 // ───────────────────────── 7) Códigos de Puntos Z ─────────────────────────
@@ -707,6 +707,51 @@ const cambiarStock = async nombre => {
     $('stError').textContent = errorStock(e); avisar(`No se pudo cambiar «${nombre}»`, true);
   }
 };
+
+// ───────────────────────── Local abierto / cerrado a mano ─────────────────────────
+// config/local = { modo: 'auto' | 'abierto' | 'cerrado', hasta (ms), actualizadoEn, actualizadoPor }. Un cambio manual vence a las 06:00 de Montevideo.
+let local = { modo: 'auto', hasta: 0 }, localBaja = null, localListo = false, localMeta = {};
+const refLocal = () => fb.doc(fb.db, 'config', 'local');
+const proximas6 = ms => (Math.floor((ms - 9 * 3600e3) / 86400e3) + 1) * 86400e3 + 9 * 3600e3;   // 06:00 en Montevideo = 09:00 UTC
+const modoVigente = () => (Date.now() < local.hasta && (local.modo === 'abierto' || local.modo === 'cerrado') ? local.modo : 'auto');
+function pintarLocal() {
+  const m = modoVigente();
+  document.querySelectorAll('#loOpciones button').forEach(b => { b.disabled = !localListo; b.setAttribute('aria-pressed', String(localListo && b.dataset.local === m)); });
+  $('avisoLocal').hidden = !localListo || m === 'auto';
+  $('avisoLocal').textContent = m === 'cerrado' ? 'El local está CERRADO a mano: la web no deja enviar pedidos.' : 'El local está ABIERTO a mano.';
+  if (!localListo) return;
+  $('loEstado').textContent = localMeta.hasPendingWrites ? 'Guardando… (todavía no llegó a la web)'
+    : localMeta.fromCache ? 'Sin conexión: puede no estar al día.'
+    : m === 'auto' ? 'Ahora: Automático' : `Ahora: ${m === 'cerrado' ? 'Cerrado' : 'Abierto'} a mano`;
+}
+const errorLocal = e => (e && e.code === 'permission-denied'
+  ? 'Firebase no lo permitió. Falta publicar las reglas de Local en Firebase → Firestore → Reglas.'
+  : 'No se pudo conectar. Revisá internet y volvé a entrar.');
+const escucharLocal = () => {
+  pararLocal();
+  $('loEstado').textContent = 'Cargando…';
+  localBaja = fb.onSnapshot(refLocal(), { includeMetadataChanges: true }, snap => {
+    const d = snap.exists() ? snap.data() : {};
+    local = { modo: d.modo || 'auto', hasta: Number(d.hasta) || 0 }; localMeta = snap.metadata; localListo = true;
+    $('loError').textContent = ''; pintarLocal();
+  }, e => { console.error('[Z18 local] No se pudo leer:', e); $('loEstado').textContent = ''; $('loError').textContent = errorLocal(e); });
+};
+function pararLocal() {
+  if (localBaja) { localBaja(); localBaja = null; }
+  local = { modo: 'auto', hasta: 0 }; localListo = false; pintarLocal();
+}
+$('loOpciones').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-local]');
+  if (!b || !usuario) return;
+  const modo = b.dataset.local;
+  $('loError').textContent = '';
+  try {
+    await fb.setDoc(refLocal(), { modo, hasta: modo === 'auto' ? 0 : proximas6(Date.now()), actualizadoEn: fb.serverTimestamp(), actualizadoPor: usuario.uid });
+  } catch (err) {
+    console.error('[Z18 local] No se pudo guardar:', err);
+    $('loError').textContent = errorLocal(err); avisar('No se pudo cambiar el estado del local', true);
+  }
+});
 
 // ───────────────────────── 8) Arranque ─────────────────────────
 const arrancar = async () => {

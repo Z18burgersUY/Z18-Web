@@ -94,6 +94,7 @@
       <button type="button" class="btn" data-modo="pedidos" aria-pressed="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-utensils"/></svg><span>Pedidos</span></button>
       <button type="button" class="btn" data-modo="codigos" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-ticket"/></svg><span>Códigos</span></button>
       <button type="button" class="btn" data-modo="stock" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-utensils"/></svg><span>Stock</span></button>
+      <button type="button" class="btn" data-modo="local" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-store"/></svg><span>Local</span></button>
     </nav>
     <div class="herramientas">
       <span id="reloj" class="reloj" aria-label="Hora de Montevideo"></span>
@@ -107,6 +108,7 @@
   <p id="avisoAudio" class="franja roja" role="status" hidden>El sonido se pausó (el navegador lo frenó). <button id="btnRearmar" class="btn chico" type="button">Tocá para reactivarlo</button></p>
   <p id="avisoRed" class="franja amarilla" role="status" hidden>Sin conexión: se muestran los últimos pedidos que llegaron. Los cambios de estado se mandan solos cuando vuelva internet.</p>
   <p id="avisoError" class="franja roja" role="alert" hidden><span id="avisoErrorTexto"></span> <button id="btnReintentar" class="btn chico" type="button">Reintentar</button></p>
+  <p id="avisoLocal" class="franja amarilla" role="status" hidden></p>
   <p id="alertaNuevos" class="franja alerta" role="status" hidden><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg> <b id="alertaTexto"></b> <button id="btnVer" class="btn chico" type="button">Ver</button> <button id="btnSilenciar" class="btn chico" type="button">Silenciar alerta</button></p>
 
   <nav id="pestanas" class="pestanas" aria-label="Estados de los pedidos">
@@ -144,6 +146,21 @@
     <summary>Cancelados <b id="cNcancelado">0</b></summary>
     <div id="lCancelado" class="lista"></div>
   </details>
+
+  <!-- ═══ Local: abrir o cerrar a mano (vence solo a las 06:00) ═══ -->
+  <section id="panelLocal" class="local" aria-labelledby="loTitulo">
+    <div class="caja">
+      <h3 id="loTitulo">Local</h3>
+      <p id="loEstado" class="suave" role="status"></p>
+      <div id="loOpciones" class="local-opciones">
+        <button type="button" class="st-item" data-local="auto" aria-pressed="false" disabled><span><strong>Automático</strong><small>Sigue los horarios de siempre</small></span></button>
+        <button type="button" class="st-item" data-local="cerrado" aria-pressed="false" disabled><span><strong>Cerrado</strong><small>La web no deja enviar pedidos</small></span></button>
+        <button type="button" class="st-item" data-local="abierto" aria-pressed="false" disabled><span><strong>Abierto</strong><small>La web muestra que están tomando pedidos</small></span></button>
+      </div>
+      <p class="suave chico">«Cerrado» y «Abierto» vuelven solos a Automático a las 06:00.</p>
+      <p id="loError" class="error" role="alert"></p>
+    </div>
+  </section>
 
   <!-- ═══ Stock: tocar un producto lo marca agotado o disponible en la web ═══ -->
   <section id="panelStock" class="stock" aria-labelledby="stTitulo">
