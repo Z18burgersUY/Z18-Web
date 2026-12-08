@@ -96,7 +96,7 @@ const cargarFirebase = async () => {
   const db = storeLib.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });   // si el wifi de la cocina o un proxy corta las conexiones persistentes, pasa solo a long-polling
   return (fb = { auth, db, onAuthStateChanged: authLib.onAuthStateChanged, signInWithEmailAndPassword: authLib.signInWithEmailAndPassword, signOut: authLib.signOut,
                  doc: storeLib.doc, getDoc: storeLib.getDoc, getDocs: storeLib.getDocs, setDoc: storeLib.setDoc, updateDoc: storeLib.updateDoc, deleteDoc: storeLib.deleteDoc, collection: storeLib.collection, query: storeLib.query, where: storeLib.where,
-                 orderBy: storeLib.orderBy, limit: storeLib.limit, onSnapshot: storeLib.onSnapshot, serverTimestamp: storeLib.serverTimestamp, Timestamp: storeLib.Timestamp });
+                 orderBy: storeLib.orderBy, limit: storeLib.limit, onSnapshot: storeLib.onSnapshot, serverTimestamp: storeLib.serverTimestamp, arrayUnion: storeLib.arrayUnion, arrayRemove: storeLib.arrayRemove, Timestamp: storeLib.Timestamp });
 };
 const errorLogin = e => {
   switch ((e && e.code) || '') {
@@ -389,7 +389,7 @@ $('pestanas').addEventListener('click', e => { const b = e.target.closest('butto
 let ticTac = 0;
 const iniciarTablero = () => {
   pararTablero();
-  pintarRed('conectando'); escuchar();
+  pintarRed('conectando'); escuchar(); escucharStock();
   const tic = () => { $('reloj').textContent = hhmm(Date.now()); actualizarEdades(); if (Date.now() - escuchaDesde > RENOVAR_ESCUCHA_MS) escuchar(); };
   tic(); ticTac = setInterval(tic, 15000);
   window.addEventListener('online', alVolverLaRed); window.addEventListener('offline', alPerderLaRed);
@@ -402,7 +402,7 @@ function pararTablero() {
   window.removeEventListener('online', alVolverLaRed); window.removeEventListener('offline', alPerderLaRed);
   pedidos.clear(); vistos.clear(); sinVer.clear(); enEspera.clear(); movidos.clear(); tarjetas.clear(); sembrado = false; reintentoN = 0;
   ESTADOS.forEach(k => $(COLUMNA[k]).replaceChildren());
-  limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
+  pararStock(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
 }
 
 // ───────────────────────── 7) Códigos de Puntos Z ─────────────────────────
@@ -635,6 +635,78 @@ const limpiarCodigos = () => {                       // al salir (o al entrar ot
   document.querySelector('input[name="cdTipo"][value="comun"]').checked = true; pintarTipo();
 };
 pintarTipo();
+
+// ───────────────────────── Stock ─────────────────────────
+// Un solo documento: config/stock = { agotados: [nombres], actualizadoEn, actualizadoPor }. La web lo lee con stock.js.
+// ⚠️ Los nombres son los de MENU (app.js). Si se agrega o renombra un producto allá, se cambia también acá.
+const CARTA_STOCK = [
+  ['Hamburguesas', ['Z18 Original', 'Clásica 18', 'Smash', 'The Bunker', 'Crispy BBQ']],
+  ['Combos', ['Combo Z18 Original', 'Combo Clásica 18', 'Combo Smash', 'Combo The Bunker', 'Combo Crispy BBQ', 'Combo Salchipapa Z18']],
+  ['Milanesas al plato', ['Napolitana al plato con papas fritas', 'Napolitana al plato para 2 personas', 'Milanesa al plato con cheddar y panceta', 'Milanesa para 2 con cheddar y panceta']],
+  ['Pizzas y promos', ['Pizza al molde (sólo salsa)', 'Pizza al molde con muzzarella', 'Súper Promo Pizzeta', 'Súper Promo Dupla']],
+  ['Menú de Reclutas', ['Z-Junior Burger', 'Z-Junior Nuggets']],
+  ['Minutas', ['Papas fritas', 'Papas con cheddar y bacon', 'Salchipapa Z18']],
+  ['Bebidas', ['Coca-Cola 600 ml', 'Coca-Cola 1.5 L', 'Smith44 (473 ml)']],
+  ['Extras', ['Medallón extra (100 g)', 'Huevo frito', 'Bacon crocante', 'Queso cheddar', 'Mejora de papas: cheddar y bacon']]
+];
+let stockAgotados = new Set(), stockBaja = null;
+const refStock = () => fb.doc(fb.db, 'config', 'stock');
+const botonesStock = new Map();
+const pintarStock = () => {
+  botonesStock.forEach((b, nombre) => {
+    const sin = stockAgotados.has(nombre);
+    b.setAttribute('aria-pressed', String(sin));
+    b.lastElementChild.textContent = sin ? 'Agotado' : 'Hay';
+  });
+};
+const armarStock = () => {
+  if (botonesStock.size) return;
+  CARTA_STOCK.forEach(([grupo, nombres]) => {
+    const botones = nombres.map(nombre => {
+      const b = el('button', { type: 'button', class: 'st-item', 'aria-pressed': 'false', disabled: true, onclick: () => cambiarStock(nombre) }, el('span', null, nombre), el('b', null, '…'));
+      botonesStock.set(nombre, b);
+      return b;
+    });
+    $('stLista').append(el('section', { class: 'caja' }, el('h3', null, grupo), ...botones));
+  });
+};
+const errorStock = e => (e && e.code === 'permission-denied'
+  ? 'Firebase no lo permitió. Falta publicar las reglas de Stock en Firebase → Firestore → Reglas.'
+  : 'No se pudo conectar con el stock. Revisá internet y volvé a entrar.');
+const escucharStock = () => {
+  pararStock(); armarStock();
+  $('stEstado').textContent = 'Cargando el stock…';
+  stockBaja = fb.onSnapshot(refStock(), { includeMetadataChanges: true }, snap => {
+    const lista = snap.exists() ? snap.data().agotados : [];
+    stockAgotados = new Set(Array.isArray(lista) ? lista : []);
+    pintarStock();
+    botonesStock.forEach(b => { b.disabled = false; });
+    $('stError').textContent = '';
+    $('stEstado').textContent = snap.metadata.hasPendingWrites ? 'Guardando… (todavía no llegó a la web)'
+      : snap.metadata.fromCache ? 'Sin conexión: puede no estar al día.'
+      : stockAgotados.size ? `${stockAgotados.size} agotado(s)` : 'Todo disponible';
+  }, e => {
+    console.error('[Z18 stock] No se pudo leer:', e);
+    $('stEstado').textContent = ''; $('stError').textContent = errorStock(e);
+  });
+};
+function pararStock() {
+  if (stockBaja) { stockBaja(); stockBaja = null; }
+  stockAgotados = new Set();
+  botonesStock.forEach(b => { b.disabled = true; b.lastElementChild.textContent = '…'; b.setAttribute('aria-pressed', 'false'); });
+}
+// arrayUnion / arrayRemove: si dos celulares marcan cosas distintas a la vez, no se pisan.
+const cambiarStock = async nombre => {
+  if (!usuario) return;
+  const poner = !stockAgotados.has(nombre);
+  $('stError').textContent = '';
+  try {
+    await fb.setDoc(refStock(), { agotados: (poner ? fb.arrayUnion : fb.arrayRemove)(nombre), actualizadoEn: fb.serverTimestamp(), actualizadoPor: usuario.uid }, { merge: true });
+  } catch (e) {
+    console.error('[Z18 stock] No se pudo guardar:', e);
+    $('stError').textContent = errorStock(e); avisar(`No se pudo cambiar «${nombre}»`, true);
+  }
+};
 
 // ───────────────────────── 8) Arranque ─────────────────────────
 const arrancar = async () => {

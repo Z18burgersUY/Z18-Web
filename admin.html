@@ -93,6 +93,7 @@
     <nav id="modos" class="modos" aria-label="Secciones del panel">
       <button type="button" class="btn" data-modo="pedidos" aria-pressed="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-utensils"/></svg><span>Pedidos</span></button>
       <button type="button" class="btn" data-modo="codigos" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-ticket"/></svg><span>Códigos</span></button>
+      <button type="button" class="btn" data-modo="stock" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-utensils"/></svg><span>Stock</span></button>
     </nav>
     <div class="herramientas">
       <span id="reloj" class="reloj" aria-label="Hora de Montevideo"></span>
@@ -143,6 +144,17 @@
     <summary>Cancelados <b id="cNcancelado">0</b></summary>
     <div id="lCancelado" class="lista"></div>
   </details>
+
+  <!-- ═══ Stock: tocar un producto lo marca agotado o disponible en la web ═══ -->
+  <section id="panelStock" class="stock" aria-labelledby="stTitulo">
+    <div class="caja">
+      <h3 id="stTitulo">Stock</h3>
+      <p class="suave chico">Tocá un producto para cambiarlo. La web lo actualiza sola en alrededor de 1 minuto.</p>
+      <p id="stEstado" class="suave chico" role="status"></p>
+      <p id="stError" class="error" role="alert"></p>
+    </div>
+    <div id="stLista" class="stock-lista"></div>
+  </section>
 
   <!-- ═══ Códigos de Puntos Z (se muestran en lugar de los pedidos con el botón «Códigos»; la escucha de pedidos y la alerta siguen andando) ═══ -->
   <section id="panelCodigos" class="codigos" aria-labelledby="cdTitulo">

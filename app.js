@@ -382,7 +382,7 @@ const RECOMPENSAS_Z = [   // de menor a mayor costo
   { id: 'papas-comunes', name: 'Papas Fritas',          cost: 145, value: 180, src: 'papas-comunes.png', menu: 'Papas fritas',              papas: true },
   { id: 'coca-15',       name: 'Coca-Cola 1,5 L',       cost: 145, value: 180, src: 'cola',        menu: 'Coca-Cola 1.5 L' },
   { id: 'papas-cheddar', name: 'Papas Cheddar & Bacon', cost: 185, value: 230, src: 'papas-cheddar.png', menu: 'Papas con cheddar y bacon', papas: true },
-  { id: 'pizzeta-muzza', name: 'Pizzeta Muzzarella',    cost: 300, value: 370, src: 'pizzeta-muzza.png' },     // $370 = precio de la carta → $7.500 en compras (≈ 5 %)
+  { id: 'pizzeta-muzza', name: 'Pizzeta Muzzarella',    cost: 300, value: 370, src: 'pizzeta-muzza.png', stock: 'Pizza al molde con muzzarella' },     // $370 = precio de la carta → $7.500 en compras (≈ 5 %)
   { id: 'z18-original',  name: 'Z18 Original',          cost: 300, value: 369, src: 'z18',         menu: 'Z18 Original' },
   { id: 'combo-z18',     name: 'Combo Z18 Original',    cost: 360, value: 445, src: 'z18',         menu: 'Combo Z18 Original' }
 ];
@@ -403,6 +403,21 @@ const CANJES_RETIRADOS = [
 CANJES_RETIRADOS.forEach(n => { PRICE[n] = 0; });
 
 /* ================= 5) CARRITO ================= */
+// Stock (stock.js): ¿este renglón está agotado? Un canje de Puntos Z cuenta como el producto real de la carta al que equivale.
+const productoDe = n => {
+  if (!REWARD_SUFFIX.test(n)) return n;
+  const base = n.replace(REWARD_SUFFIX, ''), r = RECOMPENSAS_Z.find(x => x.name === base);
+  return r ? (r.menu || r.stock || base) : base;
+};
+const sinStock = n => !!(window.Z18Stock && window.Z18Stock.agotado(productoDe(n)));
+const agotadosEnCarrito = () => Object.keys(cart).filter(sinStock);
+const avisarAgotados = () => {                          // true = no se puede enviar todavía
+  const faltan = agotadosEnCarrito();
+  if (!faltan.length) return false;
+  renderCart(); setCart(true);
+  toast(`Se agotó: ${faltan.join(', ')}. Quitalo para enviar el pedido.`, 4500);
+  return true;
+};
 let cart = {};                                                     // { nombre: cantidad }
 try { cart = JSON.parse(localStorage.getItem('z18-cart')) || {}; } catch (e) { cart = {}; }
 Object.keys(cart).forEach(n => { if (PRICE[n] === undefined || !(cart[n] > 0)) delete cart[n]; });   // descarta productos que ya no existen
@@ -428,6 +443,7 @@ const updateSend = () => { $('send').href = count() ? waRaw(orderText()) : '#'; 
 const line = ([n, q]) => `
   <div class="panel !p-3">
     <div class="flex items-start justify-between gap-3"><p class="font-semibold leading-snug text-ink">${n}</p><b class="shrink-0 text-fire">${money(PRICE[n] * q)}</b></div>
+    ${sinStock(n) ? '<p class="mt-1 text-xs font-bold text-fire" role="status">AGOTADO: quitalo para poder enviar el pedido.</p>' : ''}
     <div class="mt-2 flex items-center justify-between">
       <span class="text-xs text-muted">${money(PRICE[n])} c/u</span>
       <div class="flex items-center gap-2">
@@ -478,6 +494,7 @@ document.addEventListener('click', e => {
     if (raw === undefined) return;
     const n = decodeURIComponent(raw);
     if (!(n in PRICE)) return;                       // producto desconocido: no rompe el carrito
+    if (b.dataset.dec === undefined && sinStock(n)) { toast(`${n} está agotado por ahora.`); return; }
     if (REWARD_SUFFIX.test(n)) {                     // un canje de Puntos Z es de a una unidad (otra unidad = otro canje)
       if (b.dataset.inc !== undefined) { toast('Cada canje es una unidad. Para otra, canjeala de nuevo en Mi cuenta.'); return; }
       if (b.dataset.dec !== undefined) toast('Quitaste el canje. Los Puntos Z usados no se devuelven.');
@@ -501,6 +518,7 @@ const setCart = open => {
   lock(open);
   document.body.style.overflow = open ? 'hidden' : '';
   if (open) {
+    if (window.Z18Stock) window.Z18Stock.actualizar();   // stock fresco antes de enviar
     cargarEntrega();                                  // nombre, teléfono y entrega: lo último que se usó en este dispositivo o los datos de la cuenta
     try { if (count() && window.Z18Cocina) window.Z18Cocina.calentar(); } catch (e) {}   // deja lista la conexión con la cocina: al tocar «Enviar» el pedido sale al instante, antes de que el celular salte a WhatsApp
   }
@@ -510,6 +528,7 @@ $('cartBtn').onclick = () => setCart(true);
 $('cartClose').onclick = $('overlay').onclick = () => setCart(false);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cart').inert && $('clearModal').classList.contains('hidden')) setCart(false); });
 $('note').addEventListener('input', updateSend);
+document.addEventListener('z18:stock', () => { renderCart(); if ($('zRewards').children.length) renderRecompensas(); });
 
 /* ── DATOS DE ENTREGA ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
    Lo que la cocina necesita para preparar y entregar el pedido: teléfono y dirección de entrega (obligatorios) y el nombre (OPCIONAL, para quien compra sin cuenta: si lo escribe se guarda en el
@@ -1008,6 +1027,7 @@ const avisarCocina = () => {
   } catch (e) { console.error('[Z18] No se pudo avisar a la cocina:', e); return ''; }
 };
 const goToWhatsApp = () => {
+  if (avisarAgotados()) return;
   updateSend();
   const snap = { items: Object.entries(cart).map(([n, q]) => ({ n, q, p: PRICE[n] })), total: total(), note: $('note').value.trim() };
   if (snap.items.length) guardarUltimo(snap);                           // «Lo de siempre»: el último pedido queda en este celular (sección «LO DE SIEMPRE»)
@@ -1027,11 +1047,11 @@ const recordOrder = async snap => {
 const openUpsell = () => {
   const papas = papasEnCarrito();
   if (papas === 'comunes') {
-    if (rejectCountA >= 2 || cart[UPSELL_A_NAME]) return false;
+    if (rejectCountA >= 2 || cart[UPSELL_A_NAME] || sinStock(UPSELL_A_NAME)) return false;
     activeUpsell = 'A';
     $('upsellText').innerHTML = `¿Deseas agregar <b class="text-ink">Cheddar y Bacon</b> a tus papas por <b class="text-gold">${money(UPSELL_A_PRICE)}</b>?`;
   } else if (papas === 'ninguna') {
-    if (rejectCountB >= 2) return false;
+    if (rejectCountB >= 2 || sinStock(UPSELL_B_NAME)) return false;
     activeUpsell = 'B';
     $('upsellText').innerHTML = `¿Deseas agregar una porción de <b class="text-ink">Papas fritas</b> por <b class="text-gold">${money(PRICE[UPSELL_B_NAME])}</b>?`;
   } else return false;                                              // 'cheddar': todas las papas ya traen cheddar y bacon
@@ -1058,6 +1078,7 @@ const acceptUpsell = () => {
 $('send').addEventListener('click', e => {
   if (!count()) return;                      // carrito vacío: el botón ya está deshabilitado
   e.preventDefault();
+  if (avisarAgotados()) return;
   if (!validarEntrega(true)) { toast('Completá tus datos para enviar el pedido.', 2600); return; }   // sin nombre, teléfono y entrega la cocina no puede preparar ni entregar
   if (!openUpsell()) goToWhatsApp();          // ofertas bloqueadas o ya agregadas: directo a WhatsApp
 });
@@ -1403,6 +1424,7 @@ const confirmarMision = async () => {
 
 // Tarjeta de una recompensa: foto (o ícono) + costo + barra de progreso + botón Canjear (se habilita si alcanza el saldo)
 const rewardCard = r => {
+  const agotada = sinStock(redeemName(r));
   const ok = puntosZ >= r.cost, pct = Math.min(100, Math.round(puntosZ / r.cost * 100)), armado = canjeArmado === r.name;
   const visual = photo(rewardImg(r), nameHtml(r), '', 'aspect-[4/3]');
   return `
@@ -1414,8 +1436,8 @@ const rewardCard = r => {
       <p class="mt-1 font-display text-2xl leading-none text-gold">${r.cost} <span class="text-sm">Pts</span></p>
       <div class="mt-2 h-2 overflow-hidden rounded-full bg-hairline/40" role="progressbar" aria-label="Progreso para ${nameHtml(r)}" aria-valuenow="${Math.min(puntosZ, r.cost)}" aria-valuemin="0" aria-valuemax="${r.cost}"><div class="bar-fill h-full rounded-full bg-gold transition-[width]" data-w="${pct}"></div></div>
       <p class="mt-1 text-[11px] font-semibold ${ok ? 'text-gold' : 'text-muted'}">${ok ? '¡Ya podés canjearla!' : `Te faltan ${r.cost - puntosZ} Pts`}</p>
-      <button type="button" data-redeem="${encodeURIComponent(r.name)}" ${ok ? '' : 'disabled aria-disabled="true"'} class="btn-fire mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs disabled:cursor-not-allowed disabled:opacity-40">
-        ${ico(armado ? 'circle-check' : 'gift')} ${armado ? '¿Confirmar?' : 'Canjear'}
+      <button type="button" data-redeem="${encodeURIComponent(r.name)}" ${ok && !agotada ? '' : 'disabled aria-disabled="true"'} class="btn-fire mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-xs disabled:cursor-not-allowed disabled:opacity-40">
+        ${ico(armado ? 'circle-check' : 'gift')} ${agotada ? 'Agotado' : armado ? '¿Confirmar?' : 'Canjear'}
       </button>
     </div>
   </article>`;
@@ -1556,6 +1578,7 @@ document.addEventListener('input', e => { const i = e.target && e.target.closest
 const canjearRecompensa = async name => {
   const r = RECOMPENSAS_Z.find(x => x.name === name);
   if (!r || !user || !user.uid || canjeando) return;
+  if (sinStock(redeemName(r))) { toast(`${r.name} está agotado por ahora. No se descontaron puntos.`); return; }
   canjeando = true;
   const uid = user.uid;
   try {
@@ -1746,11 +1769,13 @@ const itemsParaRepetir = o => {
   return { items, omitidos };
 };
 const repetirPedido = o => {
-  const { items, omitidos } = itemsParaRepetir(o);
+  const rep = itemsParaRepetir(o), omitidos = rep.omitidos;
+  const items = rep.items.filter(([n]) => !sinStock(n)), faltan = rep.items.filter(([n]) => sinStock(n)).map(([n]) => n);
+  if (!items.length && faltan.length) { toast(`Agotado por ahora: ${faltan.join(', ')}`, 4000); return; }
   if (!items.length) { toast(omitidos ? 'Ese pedido solo tenía canjes de Puntos Z. Canjeá de nuevo en Mi cuenta.' : 'Esos productos ya no están en el menú'); return; }
   items.forEach(([base, q]) => { cart[base] = (cart[base] || 0) + q; });
   renderCart(); closeAuth(); setCart(true);
-  toast(omitidos ? 'Sumamos ese pedido (sin los canjes de Puntos Z)' : 'Sumamos ese pedido a tu carrito');
+  toast(faltan.length ? `Sumamos el pedido sin lo agotado: ${faltan.join(', ')}` : omitidos ? 'Sumamos ese pedido (sin los canjes de Puntos Z)' : 'Sumamos ese pedido a tu carrito', faltan.length ? 4000 : 1800);
 };
 const repeatOrder = id => {
   const o = userOrders.find(x => x.id === id);

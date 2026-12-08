@@ -136,6 +136,18 @@ input:focus-visible { outline: 3px solid var(--oro); outline-offset: 1px; border
 .modos { display: flex; gap: .4rem; }
 .modos .btn[aria-pressed="true"] { background: var(--panel2); border-color: var(--oro); }
 #vTablero[data-modo="codigos"] #pestanas, #vTablero[data-modo="codigos"] #tablero, #vTablero[data-modo="codigos"] #cancelados { display: none !important; }
+#vTablero[data-modo="stock"] #pestanas, #vTablero[data-modo="stock"] #tablero, #vTablero[data-modo="stock"] #cancelados { display: none !important; }
+#vTablero:not([data-modo="stock"]) #panelStock { display: none; }
+.modos { flex-wrap: wrap; }
+.stock { display: grid; gap: 1rem; padding: 1rem; }
+.stock-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; align-items: start; }
+.stock .caja { display: grid; gap: .5rem; }
+.st-item { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; min-height: 3rem; padding: .5rem .8rem; text-align: left; font: inherit; color: var(--texto); background: var(--panel2); border: 1px solid var(--borde); border-radius: 10px; cursor: pointer; }
+.st-item b { flex: none; min-width: 5.5rem; padding: .3rem .6rem; text-align: center; border-radius: 999px; background: #123524; color: #5ee79a; }
+.st-item[aria-pressed="true"] { border-color: #8a3a3a; }
+.st-item[aria-pressed="true"] b { background: #4a1818; color: #ffb0b0; }
+.st-item:focus-visible { outline: 3px solid var(--oro); outline-offset: 2px; }
+.st-item[disabled] { opacity: .5; cursor: default; }
 #vTablero:not([data-modo="codigos"]) #panelCodigos { display: none; }
 
 /* ── Códigos de Puntos Z ── */

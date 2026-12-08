@@ -3,7 +3,7 @@
    (index.html lo registra al terminar de cargar; si el navegador no puede, la web anda igual, solo que sin esto.)
 
    CÓMO GUARDA (todo dentro de este mismo origen; Firebase, Google Fonts y las fotos de Unsplash los maneja el navegador y no pasan por acá):
-     · La página y el código (index.html, tailwind.css, styles.css, app.js, event-manager.js, cocina.js, el manifest): PRIMERO LA RED.
+     · La página y el código (index.html, tailwind.css, styles.css, app.js, event-manager.js, cocina.js, stock.js, el manifest): PRIMERO LA RED.
        Se pide a internet; si en 3,5 segundos no llegó (o no hay señal) se muestra la copia guardada. Así, cuando hay conexión, el cliente siempre ve
        la última versión (precios y menú al día) y, cuando no, igual abre.
      · Fotos, logos e íconos: se muestra lo guardado al instante y, en segundo plano, se actualiza para la próxima vez.
@@ -15,10 +15,10 @@
        self.addEventListener('install', () => self.skipWaiting());
        self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).then(() => self.registration.unregister())));
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
-const CACHE = 'z18-v1';
+const CACHE = 'z18-v2';
 const ESPERA_RED = 3500;                                   // milisegundos que se le da a internet antes de mostrar la copia guardada
 // Lo que se guarda desde la primera visita (para que abra sin señal). Un archivo que falte no frena a los demás.
-const NUCLEO = ['./', 'index.html', 'tailwind.css', 'styles.css', 'app.js', 'event-manager.js', 'cocina.js', 'logo.webp', 'logo-navidad.webp', 'manifest.webmanifest', 'icon-192.png'];
+const NUCLEO = ['./', 'index.html', 'tailwind.css', 'styles.css', 'app.js', 'event-manager.js', 'cocina.js', 'stock.js', 'logo.webp', 'logo-navidad.webp', 'manifest.webmanifest', 'icon-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -71,6 +71,6 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;         // Firebase, Google Fonts, Unsplash…: los maneja el navegador
   if (url.pathname.endsWith('/sw.js')) return;             // este archivo lo pide el navegador directo, siempre fresco
-  const nucleo = req.mode === 'navigate' || url.pathname.endsWith('/') || /\.(html|css|webmanifest)$/.test(url.pathname) || /\/(app|cocina|event-manager)\.js$/.test(url.pathname);
+  const nucleo = req.mode === 'navigate' || url.pathname.endsWith('/') || /\.(html|css|webmanifest)$/.test(url.pathname) || /\/(app|cocina|stock|event-manager)\.js$/.test(url.pathname);
   event.respondWith(nucleo ? redPrimero(req, event) : guardadoYActualiza(req, event));
 });
