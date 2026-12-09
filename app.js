@@ -355,7 +355,7 @@ const pintarCartaGoogle = () => { try {
     const t = $(sec).dataset;
     return {
       '@type': 'MenuSection', name: nombre || t.t, ...(!nombre && t.s ? { description: t.s } : {}),
-      hasMenuItem: claves.flatMap(k => MENU[k]).filter(it => !oculto(Array.isArray(it) ? it[0] : it.n)).map(it => {
+      hasMenuItem: claves.flatMap(k => [...MENU[k], ...nuevosPuestos.filter(x => x.cat === k)]).filter(it => !oculto(Array.isArray(it) ? it[0] : it.n)).map(it => {
         const [n, p, d] = Array.isArray(it) ? it : [it.n, it.p, it.d];          // los extras son pares [nombre, precio]
         return { '@type': 'MenuItem', name: n, ...(d ? { description: d } : {}), offers: { '@type': 'Offer', price: String(p), priceCurrency: 'UYU' } };
       })
@@ -406,6 +406,31 @@ const CANJES_RETIRADOS = [
 ].map(([name, cost]) => redeemName({ name, cost }));
 CANJES_RETIRADOS.forEach(n => { PRICE[n] = 0; });
 
+/* ══════════════════════════════ PRODUCTOS NUEVOS (panel → config/nuevos, los lee stock.js) ══════════════════════════════
+   Se suman a su sección con la misma tarjeta que los demás. Va ANTES del carrito: así un producto nuevo guardado en el carrito no se descarta. */
+const GRILLA_DE = { burgers: 'burgersGrid', combos: 'combosGrid', milas: 'milasGrid', pizzas: 'pizzasGrid', promos: 'promosGrid', kids: 'kidsGrid', minutas: 'minutasGrid', drinks: 'drinksGrid', extras: 'extrasList' };
+const NOMBRE_NUEVO_OK = /^[\p{L}\p{N} .,'()+\-\/!¡¿?°%]{2,60}$/u;      // sin símbolos que puedan romper la página
+let nuevosPuestos = [];                                                 // [{ cat, n, p, d }]
+const ponerNuevos = () => {
+  document.querySelectorAll('[data-nuevo]').forEach(e => e.remove());
+  nuevosPuestos.forEach(({ n }) => { delete PRICE[n]; delete CATEGORY_OF[n]; });
+  nuevosPuestos = [];
+  const usados = new Set([...Object.keys(PRICE), 'Mejora de papas: cheddar y bacon'].map(n => n.toLowerCase()));
+  ((window.Z18Stock && window.Z18Stock.nuevos()) || []).forEach(x => {
+    const n = x.nombre, cat = x.categoria;
+    if (x.oculto || !Object.prototype.hasOwnProperty.call(GRILLA_DE, cat) || !$(GRILLA_DE[cat])) return;
+    if (!NOMBRE_NUEVO_OK.test(n) || /\(canje \d+ Puntos Z\)$/.test(n) || n in PRICE || usados.has(n.toLowerCase())) return;
+    const d = String(x.descripcion || '').replace(/[<>&"`\\]/g, '').slice(0, 200), im = 'nuevo:' + x.id;
+    IMG[im] = x.foto || FOTO_PENDIENTE;
+    usados.add(n.toLowerCase());
+    $(GRILLA_DE[cat]).insertAdjacentHTML('beforeend', cat === 'extras' ? row([n, x.precio]) : card({ n, p: x.precio, im, d }));   // row/card dejan el precio en PRICE
+    $(GRILLA_DE[cat]).lastElementChild.dataset.nuevo = x.id;
+    CATEGORY_OF[n] = cat;
+    nuevosPuestos.push({ cat, n, p: x.precio, d });
+  });
+};
+ponerNuevos();
+
 /* ================= 5) CARRITO ================= */
 // Stock (stock.js): ¿este renglón está agotado? Un canje de Puntos Z cuenta como el producto real de la carta al que equivale.
 const productoDe = n => {
@@ -432,6 +457,7 @@ const avisarAgotados = () => {                          // true = no se puede en
 };
 let cart = {};                                                     // { nombre: cantidad }
 try { cart = JSON.parse(localStorage.getItem('z18-cart')) || {}; } catch (e) { cart = {}; }
+PRICE['Mejora de papas: cheddar y bacon'] = 50;      // se agrega antes de limpiar: si no, al recargar la página se perdía del carrito
 Object.keys(cart).forEach(n => { if (PRICE[n] === undefined || !(cart[n] > 0)) delete cart[n]; });   // descarta productos que ya no existen
 
 const count = () => Object.values(cart).reduce((a, b) => a + b, 0);
@@ -2351,4 +2377,14 @@ const ponerCarta = (avisar = false) => {
   if (avisar && count() && total() !== enCarrito) toast(`Se actualizaron los precios. Tu total ahora es ${money(total())}.`, 4500);
 };
 document.addEventListener('z18:carta', () => ponerCarta(true));
+document.addEventListener('z18:nuevos', () => {
+  const antes = nuevosPuestos.map(x => x.n), enCarrito = total();
+  ponerNuevos();
+  const sacados = antes.filter(n => !(n in PRICE) && cart[n]);          // se borró u ocultó algo que estaba en el carrito
+  sacados.forEach(n => { delete cart[n]; });
+  window.Z18Stock.pintar();
+  ponerCarta();
+  if (sacados.length) toast(`Ya no está disponible y lo quitamos del carrito: ${sacados.join(', ')}`, 4500);
+  else if (count() && total() !== enCarrito) toast(`Se actualizaron los precios. Tu total ahora es ${money(total())}.`, 4500);
+});
 ponerCarta();

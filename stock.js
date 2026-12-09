@@ -1,5 +1,6 @@
 /* Z18 · Stock (Actualización 1) y local abierto/cerrado a mano (Actualización 2: documento config/local = { modo, hasta })
    y precios / productos ocultos (Actualización 3: documento config/carta = { precios: { nombre: pesos }, ocultos: [] })
+   y productos nuevos (3B: config/nuevos = { productos: { id: datos } }; cada foto aparte en fotos_productos/{id}, se baja una sola vez)
    El personal marca productos como agotados en admin.html → documento config/stock de Firestore: { agotados: ['Smash', …] }.
    Acá la web lo lee (sin cargar el SDK de Firebase: una sola consulta liviana), lo repasa cada minuto mientras está a la vista,
    y apaga los botones de lo agotado. Si la consulta falla, la web sigue igual que siempre: nunca frena un pedido por un error.
@@ -48,6 +49,51 @@
     })
     .catch(e => console.warn('[Z18 carta] No se pudieron leer los precios:', e.message))
     .finally(() => { pidiendoCarta = null; }));
+
+  const URL_NUEVOS = URL_STOCK.replace('/config/stock?', '/config/nuevos?');
+  const urlFotoNueva = id => URL_STOCK.replace('/config/stock?', `/fotos_productos/${id}?`);
+  const CLAVE_NUEVOS = 'z18_nuevos', CLAVE_FOTO = 'z18_foto_';
+  const FOTO_VALIDA = /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
+  let productos = [], pidiendoNuevos = null;
+  const fotos = {};                                    // id → { v, foto }
+  const limpios = lista => (Array.isArray(lista) ? lista : [])
+    .filter(p => p && /^p[a-z0-9]{10}$/.test(p.id) && typeof p.nombre === 'string' && Number.isInteger(p.precio) && p.precio > 0 && p.precio <= 100000)
+    .sort((a, b) => (a.creado - b.creado) || a.id.localeCompare(b.id));
+  const leerFoto = id => { try { const f = JSON.parse(localStorage.getItem(CLAVE_FOTO + id)); if (f && FOTO_VALIDA.test(f.foto)) fotos[id] = f; } catch (e) {} };
+  try { productos = limpios(JSON.parse(localStorage.getItem(CLAVE_NUEVOS))); productos.forEach(p => leerFoto(p.id)); } catch (e) {}
+  const avisarNuevos = () => document.dispatchEvent(new CustomEvent('z18:nuevos'));
+  const pedirFotoNueva = async p => {
+    const r = await fetch(urlFotoNueva(p.id), { cache: 'no-store' });
+    if (!r.ok) throw new Error('foto: HTTP ' + r.status);
+    const foto = (((await r.json()).fields || {}).foto || {}).stringValue || '';
+    if (!FOTO_VALIDA.test(foto)) return;
+    fotos[p.id] = { v: p.fotoV, foto };
+    try { localStorage.setItem(CLAVE_FOTO + p.id, JSON.stringify(fotos[p.id])); } catch (e) {}   // sin lugar: se vuelve a bajar la próxima vez
+    avisarNuevos();
+  };
+  const actualizarNuevos = () => pidiendoNuevos || (pidiendoNuevos = fetch(URL_NUEVOS, { cache: 'no-store' })
+    .then(async r => {
+      let lista = [];
+      if (r.status !== 404) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const mapa = ((((await r.json()).fields || {}).productos || {}).mapValue || {}).fields || {};
+        lista = Object.entries(mapa).map(([id, v]) => {
+          const f = (v.mapValue || {}).fields || {}, texto = k => (f[k] || {}).stringValue || '', numero = k => Number((f[k] || {}).integerValue) || 0;
+          return { id, nombre: texto('nombre'), categoria: texto('categoria'), descripcion: texto('descripcion'), precio: numero('precio'),
+                   oculto: (f.oculto || {}).booleanValue === true, creado: numero('creado'), fotoV: numero('fotoV') };
+        });
+      }
+      lista = limpios(lista);
+      if (JSON.stringify(lista) !== JSON.stringify(productos)) {
+        productos.filter(p => !lista.some(x => x.id === p.id)).forEach(p => { delete fotos[p.id]; try { localStorage.removeItem(CLAVE_FOTO + p.id); } catch (e) {} });
+        productos = lista;
+        try { localStorage.setItem(CLAVE_NUEVOS, JSON.stringify(lista)); } catch (e) {}
+        avisarNuevos();
+      }
+      await Promise.all(productos.filter(p => !p.oculto && p.fotoV && (!fotos[p.id] || fotos[p.id].v !== p.fotoV)).map(pedirFotoNueva));
+    })
+    .catch(e => console.warn('[Z18 nuevos] No se pudieron leer los productos nuevos:', e.message))
+    .finally(() => { pidiendoNuevos = null; }));
 
   const css = document.createElement('style');
   css.textContent = '[data-add].z18-agotado{opacity:.55;cursor:not-allowed;filter:grayscale(1)}'
@@ -107,9 +153,10 @@
     .catch(e => console.warn('[Z18 stock] No se pudo leer el stock:', e.message))
     .finally(() => { pidiendo = null; }));
 
-  const actualizar = () => Promise.all([actualizarStock(), actualizarLocal(), actualizarCarta()]);
+  const actualizar = () => Promise.all([actualizarStock(), actualizarLocal(), actualizarCarta(), actualizarNuevos()]);
 
-  window.Z18Stock = { agotado, actualizar, pintar, modoLocal, carta: () => carta };
+  window.Z18Stock = { agotado, actualizar, pintar, modoLocal, carta: () => carta,
+                     nuevos: () => productos.map(p => ({ ...p, foto: fotos[p.id] ? fotos[p.id].foto : '' })) };
 
   const arrancar = () => {
     pintar(); actualizar();

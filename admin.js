@@ -96,7 +96,7 @@ const cargarFirebase = async () => {
   const db = storeLib.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });   // si el wifi de la cocina o un proxy corta las conexiones persistentes, pasa solo a long-polling
   return (fb = { auth, db, onAuthStateChanged: authLib.onAuthStateChanged, signInWithEmailAndPassword: authLib.signInWithEmailAndPassword, signOut: authLib.signOut,
                  doc: storeLib.doc, getDoc: storeLib.getDoc, getDocs: storeLib.getDocs, setDoc: storeLib.setDoc, updateDoc: storeLib.updateDoc, deleteDoc: storeLib.deleteDoc, collection: storeLib.collection, query: storeLib.query, where: storeLib.where,
-                 orderBy: storeLib.orderBy, limit: storeLib.limit, onSnapshot: storeLib.onSnapshot, serverTimestamp: storeLib.serverTimestamp, arrayUnion: storeLib.arrayUnion, arrayRemove: storeLib.arrayRemove, deleteField: storeLib.deleteField, Timestamp: storeLib.Timestamp });
+                 orderBy: storeLib.orderBy, limit: storeLib.limit, onSnapshot: storeLib.onSnapshot, serverTimestamp: storeLib.serverTimestamp, arrayUnion: storeLib.arrayUnion, arrayRemove: storeLib.arrayRemove, deleteField: storeLib.deleteField, writeBatch: storeLib.writeBatch, Timestamp: storeLib.Timestamp });
 };
 const errorLogin = e => {
   switch ((e && e.code) || '') {
@@ -389,7 +389,7 @@ $('pestanas').addEventListener('click', e => { const b = e.target.closest('butto
 let ticTac = 0;
 const iniciarTablero = () => {
   pararTablero();
-  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta();
+  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta(); escucharNuevos();
   const tic = () => { $('reloj').textContent = hhmm(Date.now()); actualizarEdades(); pintarLocal(); if (Date.now() - escuchaDesde > RENOVAR_ESCUCHA_MS) escuchar(); };
   tic(); ticTac = setInterval(tic, 15000);
   window.addEventListener('online', alVolverLaRed); window.addEventListener('offline', alPerderLaRed);
@@ -402,7 +402,7 @@ function pararTablero() {
   window.removeEventListener('online', alVolverLaRed); window.removeEventListener('offline', alPerderLaRed);
   pedidos.clear(); vistos.clear(); sinVer.clear(); enEspera.clear(); movidos.clear(); tarjetas.clear(); sembrado = false; reintentoN = 0;
   ESTADOS.forEach(k => $(COLUMNA[k]).replaceChildren());
-  pararStock(); pararLocal(); pararCarta(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
+  pararStock(); pararLocal(); pararCarta(); pararNuevos(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
 }
 
 // ───────────────────────── 7) Códigos de Puntos Z ─────────────────────────
@@ -649,7 +649,7 @@ const CARTA_STOCK = [
   ['Bebidas', ['Coca-Cola 600 ml', 'Coca-Cola 1.5 L', 'Smith44 (473 ml)']],
   ['Extras', ['Medallón extra (100 g)', 'Huevo frito', 'Bacon crocante', 'Queso cheddar', 'Mejora de papas: cheddar y bacon']]
 ];
-let stockAgotados = new Set(), stockBaja = null;
+let stockAgotados = new Set(), stockBaja = null, stockListo = false;
 const refStock = () => fb.doc(fb.db, 'config', 'stock');
 const botonesStock = new Map();
 const pintarStock = () => {
@@ -680,6 +680,7 @@ const escucharStock = () => {
     const lista = snap.exists() ? snap.data().agotados : [];
     stockAgotados = new Set(Array.isArray(lista) ? lista : []);
     pintarStock();
+    stockListo = true;
     botonesStock.forEach(b => { b.disabled = false; });
     $('stError').textContent = '';
     $('stEstado').textContent = snap.metadata.hasPendingWrites ? 'Guardando… (todavía no llegó a la web)'
@@ -692,7 +693,7 @@ const escucharStock = () => {
 };
 function pararStock() {
   if (stockBaja) { stockBaja(); stockBaja = null; }
-  stockAgotados = new Set();
+  stockAgotados = new Set(); stockListo = false;
   botonesStock.forEach(b => { b.disabled = true; b.lastElementChild.textContent = '…'; b.setAttribute('aria-pressed', 'false'); });
 }
 // arrayUnion / arrayRemove: si dos celulares marcan cosas distintas a la vez, no se pisan.
@@ -847,6 +848,165 @@ const cambiarVisible = n => {
   if (ocultar && !window.confirm(`¿Ocultar «${n}» de la web?`)) return;
   escribirCarta({ ocultos: (ocultar ? fb.arrayUnion : fb.arrayRemove)(n) }, n);
 };
+
+// ───────────────────────── Productos nuevos ─────────────────────────
+// config/nuevos = { productos: { id: { nombre, categoria, precio, descripcion, oculto, creado, fotoV } } } · la foto va aparte en fotos_productos/{id}.
+// El nombre no se puede cambiar después (stock y carritos lo usan para reconocerlo): para renombrar, se borra y se crea de nuevo.
+const SECCIONES = [['burgers', 'Hamburguesas'], ['combos', 'Combos'], ['milas', 'Milanesas al plato'], ['pizzas', 'Pizzas'], ['promos', 'Promos de pizza'],
+                   ['kids', 'Menú de Reclutas'], ['minutas', 'Minutas'], ['drinks', 'Bebidas'], ['extras', 'Extras']];
+const MAX_NUEVOS = 20, MAX_FOTO = 180000;
+const NOMBRE_OK = /^[\p{L}\p{N} .,'()+\-\/!¡¿?°%]{2,60}$/u;          // la misma regla que usa la web (app.js)
+let nuevos = {}, nuevosBaja = null, nuevosListos = false, editando = null, fotoElegida = '', fotoSeq = 0, guardandoNuevo = false;
+const refNuevos = () => fb.doc(fb.db, 'config', 'nuevos');
+const refFoto = id => fb.doc(fb.db, 'fotos_productos', id);
+const firma = () => ({ actualizadoEn: fb.serverTimestamp(), actualizadoPor: usuario.uid });
+SECCIONES.forEach(([v, t]) => $('nvCategoria').append(el('option', { value: v }, t)));
+
+// La foto se achica en el propio dispositivo antes de subirla (recorte 16:10, como las tarjetas de la web)
+const prepararFoto = async archivo => {
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    for (const [ancho, calidad] of [[800, .8], [800, .65], [640, .65], [480, .6]]) {
+      const c = document.createElement('canvas'); c.width = ancho; c.height = Math.round(ancho * 10 / 16);
+      const g = c.getContext('2d'), k = Math.max(c.width / img.naturalWidth, c.height / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+      g.fillStyle = '#161820'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
+      let datos = c.toDataURL('image/webp', calidad);
+      if (!datos.startsWith('data:image/webp')) datos = c.toDataURL('image/jpeg', calidad);   // hay navegadores que no generan WebP
+      if (datos.length <= MAX_FOTO) return datos;
+    }
+    throw new Error('La foto quedó demasiado pesada');
+  } finally { URL.revokeObjectURL(url); }
+};
+const verFoto = datos => { $('nvVista').hidden = !datos; if (datos) $('nvVista').src = datos; else $('nvVista').removeAttribute('src'); };
+const puedeGuardar = () => { $('nvGuardar').disabled = !nuevosListos || guardandoNuevo; };
+$('nvFoto').addEventListener('change', async () => {
+  const mia = ++fotoSeq, archivo = $('nvFoto').files[0];
+  fotoElegida = ''; verFoto(''); $('nvError').textContent = '';
+  if (!archivo) return;
+  guardandoNuevo = true; puedeGuardar();                 // mientras se procesa no se puede guardar sin la foto
+  try {
+    const datos = await prepararFoto(archivo);
+    if (mia === fotoSeq) { fotoElegida = datos; verFoto(datos); }
+  } catch (e) {
+    console.error('[Z18 nuevos] Foto:', e);
+    if (mia === fotoSeq) { $('nvFoto').value = ''; $('nvError').textContent = 'No se pudo usar esa foto. Probá con otra (JPG o PNG).'; }
+  } finally { if (mia === fotoSeq) { guardandoNuevo = false; puedeGuardar(); } }
+});
+const limpiarForm = () => {
+  editando = null; fotoElegida = ''; fotoSeq++; guardandoNuevo = false;
+  $('formNuevo').reset(); verFoto(''); $('nvError').textContent = '';
+  $('nvNombre').disabled = false; $('nvCancelar').hidden = true;
+  $('nvTitulo').textContent = 'Crear producto'; $('nvGuardar').textContent = 'Crear producto';
+  puedeGuardar();
+};
+$('nvCancelar').addEventListener('click', limpiarForm);
+const errorNuevos = e => (e && e.code === 'permission-denied'
+  ? 'Firebase no lo permitió. Falta publicar las reglas de Productos nuevos en Firebase → Firestore → Reglas.'
+  : 'No se pudo conectar. Revisá internet e intentá de nuevo.');
+const idNuevo = () => 'p' + Array.from(crypto.getRandomValues(new Uint8Array(10)), x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join('');
+const validarNuevo = (nombre, precio) => {
+  if (!editando) {
+    if (!NOMBRE_OK.test(nombre) || /\(canje \d+ Puntos Z\)$/.test(nombre)) return 'El nombre tiene que tener de 2 a 60 letras o números, sin símbolos como & < > " : (usá «y» en vez de «&»).';
+    const usados = [...Object.keys(PRECIO_ORIGINAL), ...Object.values(nuevos).map(p => p.nombre)].map(n => n.toLowerCase());
+    if (usados.includes(nombre.toLowerCase()) || nombre in {}) return 'Ya existe un producto con ese nombre.';
+    if (Object.keys(nuevos).length >= MAX_NUEVOS) return `Llegaste al máximo de ${MAX_NUEVOS} productos nuevos. Borrá alguno.`;
+  }
+  if (!Number.isInteger(precio) || precio < 1 || precio > 100000) return 'El precio tiene que ser un número entero mayor que 0.';
+  return '';
+};
+$('formNuevo').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!usuario || !nuevosListos || guardandoNuevo) return;
+  const id = editando || idNuevo(), antes = editando ? nuevos[editando] : null;
+  if (editando && !antes) { limpiarForm(); return; }
+  const nombre = antes ? antes.nombre : $('nvNombre').value.replace(/\s+/g, ' ').trim(), precio = Number($('nvPrecio').value);
+  const error = validarNuevo(nombre, precio);
+  $('nvError').textContent = error;
+  if (error) return;
+  if (antes && precio !== antes.precio && !window.confirm(`${nombre}: ¿cambiar de ${dinero(antes.precio)} a ${dinero(precio)}?`)) return;
+  const producto = {
+    nombre, precio, categoria: $('nvCategoria').value, descripcion: $('nvDesc').value.replace(/[<>&"`\\]/g, '').replace(/\s+/g, ' ').trim(),
+    oculto: antes ? !!antes.oculto : false, creado: antes ? antes.creado : Date.now(), fotoV: fotoElegida ? Date.now() : antes ? antes.fotoV || 0 : 0
+  };
+  guardandoNuevo = true; puedeGuardar(); $('nvGuardar').textContent = 'Guardando…';
+  try {
+    const lote = fb.writeBatch(fb.db);                    // producto y foto se guardan juntos o no se guarda nada
+    if (fotoElegida) lote.set(refFoto(id), { foto: fotoElegida, ...firma() });
+    lote.set(refNuevos(), { productos: { [id]: producto }, ...firma() }, { merge: true });
+    await conTiempo(lote.commit());
+    avisar(antes ? `«${nombre}» actualizado` : `«${nombre}» creado`);
+    limpiarForm();
+  } catch (err) {
+    console.error('[Z18 nuevos] No se pudo guardar:', err);
+    guardandoNuevo = false; puedeGuardar();
+    $('nvGuardar').textContent = editando ? 'Guardar cambios' : 'Crear producto';
+    $('nvError').textContent = err && err.code === 'timeout' ? 'Firebase no respondió. Antes de repetirlo, fijate si ya aparece en la lista.' : errorNuevos(err);
+  }
+});
+const editarNuevo = id => {
+  const p = nuevos[id];
+  if (!p) return;
+  limpiarForm(); editando = id;
+  $('nvNombre').value = p.nombre; $('nvNombre').disabled = true; $('nvCategoria').value = p.categoria; $('nvPrecio').value = p.precio; $('nvDesc').value = p.descripcion || '';
+  $('nvTitulo').textContent = `Editar: ${p.nombre}`; $('nvGuardar').textContent = 'Guardar cambios'; $('nvCancelar').hidden = false;
+  $('formNuevo').scrollIntoView({ block: 'start' });
+};
+const ocultarNuevo = async id => {
+  const p = nuevos[id];
+  if (!p || !usuario) return;
+  try { await fb.setDoc(refNuevos(), { productos: { [id]: { oculto: !p.oculto } }, ...firma() }, { merge: true }); }
+  catch (e) { console.error('[Z18 nuevos]', e); avisar(errorNuevos(e), true); }
+};
+const borrarNuevo = async id => {
+  const p = nuevos[id];
+  if (!p || !usuario || !window.confirm(`¿Borrar «${p.nombre}» para siempre?`)) return;
+  try {
+    const lote = fb.writeBatch(fb.db);
+    lote.set(refNuevos(), { productos: { [id]: fb.deleteField() }, ...firma() }, { merge: true });
+    lote.delete(refFoto(id));
+    lote.set(refStock(), { agotados: fb.arrayRemove(p.nombre), ...firma() }, { merge: true });   // que no vuelva «agotado» si se crea otra vez
+    await lote.commit();
+    if (editando === id) limpiarForm();
+  } catch (e) { console.error('[Z18 nuevos]', e); avisar(errorNuevos(e), true); }
+};
+const pintarNuevos = () => {
+  const lista = Object.entries(nuevos).sort((a, b) => a[1].creado - b[1].creado);
+  const titulo = Object.fromEntries(SECCIONES);
+  $('nvLista').replaceChildren(...lista.map(([id, p]) => el('div', { class: 'pr-item' + (p.oculto ? ' oculto' : ''), dataset: { nombre: p.nombre } },
+    el('span', null, p.nombre, el('small', { class: 'suave' }, `${titulo[p.categoria] || p.categoria} · ${dinero(p.precio)}${p.oculto ? ' · oculto' : ''}`)),
+    el('div', { class: 'pr-acciones' },
+      el('button', { type: 'button', class: 'btn chico', onclick: () => editarNuevo(id) }, 'Editar'),
+      el('button', { type: 'button', class: 'btn chico', onclick: () => ocultarNuevo(id) }, p.oculto ? 'Mostrar' : 'Ocultar'),
+      el('button', { type: 'button', class: 'btn chico peligro', onclick: () => borrarNuevo(id) }, 'Borrar')))));
+  // grupo «Productos nuevos» en la pestaña Stock
+  botonesStock.forEach((b, n) => { if (!Object.prototype.hasOwnProperty.call(PRECIO_ORIGINAL, n)) botonesStock.delete(n); });
+  const grupo = $('stNuevos'); if (grupo) grupo.remove();
+  if (!lista.length) return;
+  const botones = lista.map(([, p]) => {
+    const b = el('button', { type: 'button', class: 'st-item', 'aria-pressed': 'false', disabled: !stockListo, onclick: () => cambiarStock(p.nombre) }, el('span', null, p.nombre), el('b', null, '…'));
+    botonesStock.set(p.nombre, b);
+    return b;
+  });
+  $('stLista').prepend(el('section', { class: 'caja', id: 'stNuevos' }, el('h3', null, 'Productos nuevos'), ...botones));
+  if (stockListo) pintarStock();
+};
+const escucharNuevos = () => {
+  pararNuevos();
+  $('nvEstado').textContent = 'Cargando…';
+  nuevosBaja = fb.onSnapshot(refNuevos(), { includeMetadataChanges: true }, snap => {
+    nuevos = (snap.exists() && snap.data().productos) || {}; nuevosListos = true;
+    pintarNuevos(); puedeGuardar();
+    const n = Object.keys(nuevos).length;
+    $('nvEstado').textContent = snap.metadata.hasPendingWrites ? 'Guardando… (todavía no llegó a la web)'
+      : snap.metadata.fromCache ? 'Sin conexión: puede no estar al día.' : n ? `${n} de ${MAX_NUEVOS}` : 'Todavía no creaste ninguno.';
+  }, e => { console.error('[Z18 nuevos] No se pudo leer:', e); $('nvEstado').textContent = errorNuevos(e); });
+};
+function pararNuevos() {
+  if (nuevosBaja) { nuevosBaja(); nuevosBaja = null; }
+  nuevos = {}; nuevosListos = false; limpiarForm(); pintarNuevos();
+}
 
 // ───────────────────────── 8) Arranque ─────────────────────────
 const arrancar = async () => {
