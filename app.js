@@ -1887,6 +1887,9 @@ const armarContextoAvisos = ahora => {
 };
 
 const AVISOS_REGLAS = [
+  // 0 · Avisos del local, cargados desde el panel (Actualización 4)
+  () => ((window.Z18Stock && window.Z18Stock.avisos()) || []).map(x => ({ id: 'panel:' + x.id, orden: 5, icono: 'bolt', etiqueta: 'Aviso', titulo: x.titulo, texto: x.texto || '' })),
+
   // 1 · Una misión de «1 vez por cuenta» ya se cumplió y falta reclamarla
   c => c.auto.filter(x => x.e.estado === 'lista').map(({ m }) => ({
     id: `lista:${m.id}`, orden: 10, icono: 'trophy', etiqueta: 'Misión cumplida', titulo: `¡Completaste ${m.nombre}!`,
@@ -2357,16 +2360,23 @@ pintarSiempre();
 const ITEMS_CARTA = Object.entries(MENU).filter(([k]) => k !== 'gustos').flatMap(([, v]) => v);
 const nombreItem = it => (Array.isArray(it) ? it[0] : it.n);
 const PRECIO_ORIGINAL = Object.fromEntries([...ITEMS_CARTA.map(it => [nombreItem(it), Array.isArray(it) ? it[1] : it.p]), [UPSELL_A_NAME, UPSELL_A_PRICE]]);
+// Ofertas del panel (Actualización 4): mientras no venzan, el precio de oferta manda y el de antes se muestra tachado
+const precioBase = n => ((window.Z18Stock && window.Z18Stock.carta().precios) || {})[n] || PRECIO_ORIGINAL[n];
+const ofertaDe = n => { const o = ((window.Z18Stock && window.Z18Stock.ofertas()) || {})[n]; return o && o.precio < precioBase(n) ? o : null; };
+const precioVigente = n => (ofertaDe(n) || { precio: precioBase(n) }).precio;
 const ponerCarta = (avisar = false) => {
   const cambiados = (window.Z18Stock && window.Z18Stock.carta().precios) || {};
   const enCarrito = total();
-  ITEMS_CARTA.forEach(it => { const n = nombreItem(it), p = cambiados[n] || PRECIO_ORIGINAL[n]; if (Array.isArray(it)) it[1] = p; else it.p = p; PRICE[n] = p; });
+  ITEMS_CARTA.forEach(it => { const n = nombreItem(it), p = precioVigente(n); if (Array.isArray(it)) it[1] = p; else it.p = p; PRICE[n] = p; });
   PRICE[UPSELL_A_NAME] = cambiados[UPSELL_A_NAME] || UPSELL_A_PRICE;
   document.querySelectorAll('[data-add]').forEach(b => {
     const n = decodeURIComponent(b.dataset.add), caja = b.closest('.menu-card') || b.closest('li');
     if (!caja) return;
     const etiqueta = caja.querySelector('.price-tag'), consulta = caja.querySelector('a[href^="https://wa.me/"]');
-    if (etiqueta) etiqueta.textContent = money(PRICE[n]);
+    if (etiqueta) {
+      etiqueta.textContent = money(PRICE[n]);
+      if (ofertaDe(n)) { const s = document.createElement('s'); s.className = 'z18-antes'; s.textContent = money(precioBase(n)); etiqueta.prepend(s); }
+    }
     if (consulta) consulta.href = wa(`${n} (${money(PRICE[n])})`);
     caja.style.display = oculto(n) ? 'none' : '';
   });
@@ -2387,4 +2397,27 @@ document.addEventListener('z18:nuevos', () => {
   if (sacados.length) toast(`Ya no está disponible y lo quitamos del carrito: ${sacados.join(', ')}`, 4500);
   else if (count() && total() !== enCarrito) toast(`Se actualizaron los precios. Tu total ahora es ${money(total())}.`, 4500);
 });
-ponerCarta();
+
+/* ═══ Franja de aviso + ofertas con fecha de fin (Actualización 4) ═══ */
+let franjaCerrada = ''; try { franjaCerrada = sessionStorage.getItem('z18_franja_cerrada') || ''; } catch (e) {}
+const pintarFranja = () => {
+  const x = ((window.Z18Stock && window.Z18Stock.avisos()) || [])[0];       // el más nuevo
+  let f = document.getElementById('franjaAviso');
+  if (!x || x.id === franjaCerrada) { if (f) f.remove(); return; }
+  if (!f) {
+    f = document.createElement('div'); f.id = 'franjaAviso'; f.className = 'z18-franja'; f.setAttribute('role', 'status');
+    const cerrar = document.createElement('button'); cerrar.type = 'button'; cerrar.setAttribute('aria-label', 'Cerrar aviso'); cerrar.textContent = '×';
+    cerrar.onclick = () => { franjaCerrada = f.dataset.id; try { sessionStorage.setItem('z18_franja_cerrada', franjaCerrada); } catch (e) {} f.remove(); };
+    f.append(document.createElement('p'), cerrar);
+    document.body.prepend(f);
+  }
+  f.dataset.id = x.id;
+  const p = f.firstChild, t = document.createElement('strong'); t.textContent = x.titulo;
+  p.replaceChildren(t); if (x.texto) p.append(' ' + x.texto);
+};
+let firmaOfertas = '';
+const revisarOfertas = () => { const f = JSON.stringify(window.Z18Stock.ofertas()); if (f !== firmaOfertas) { firmaOfertas = f; ponerCarta(true); } };
+document.addEventListener('z18:ofertas', revisarOfertas);
+document.addEventListener('z18:avisos', () => { pintarFranja(); programarAvisos(); });
+setInterval(() => { revisarOfertas(); pintarFranja(); programarAvisos(); }, 30000);    // vence una oferta o un aviso: sale solo, sin esperar la próxima lectura
+revisarOfertas(); pintarFranja();

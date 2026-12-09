@@ -144,6 +144,9 @@ input:focus-visible { outline: 3px solid var(--oro); outline-offset: 1px; border
 .nuevos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); align-items: start; }
 .nuevos input[type="text"], .nuevos input[type="number"], .nuevos input[type="file"], .nuevos select, .nuevos textarea { width: 100%; min-width: 0; min-height: 2.75rem; padding: .5rem .7rem; font: inherit; color: var(--texto); background: #0e1115; border: 1px solid var(--borde2); border-radius: 10px; }
 .nv-vista { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; }
+#vTablero[data-modo="avisos"] #pestanas, #vTablero[data-modo="avisos"] #tablero, #vTablero[data-modo="avisos"] #cancelados { display: none !important; }
+#vTablero:not([data-modo="avisos"]) #panelAvisos { display: none; }
+.nuevos input[type="datetime-local"] { width: 100%; min-width: 0; min-height: 2.75rem; padding: .5rem .7rem; font: inherit; color: var(--texto); background: #0e1115; border: 1px solid var(--borde2); border-radius: 10px; }
 .nv-lista { display: grid; gap: .6rem; }
 .nv-lista .pr-item > span { display: grid; gap: .15rem; justify-items: start; }
 #vTablero[data-modo="precios"] #pestanas, #vTablero[data-modo="precios"] #tablero, #vTablero[data-modo="precios"] #cancelados { display: none !important; }

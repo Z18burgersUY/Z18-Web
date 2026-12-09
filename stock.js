@@ -95,6 +95,42 @@
     .catch(e => console.warn('[Z18 nuevos] No se pudieron leer los productos nuevos:', e.message))
     .finally(() => { pidiendoNuevos = null; }));
 
+  // ── Actualización 4: avisos (franja + campanita) y ofertas con fecha de fin ──
+  const URL_AVISOS = URL_STOCK.replace('/config/stock?', '/config/avisos?'), URL_OFERTAS = URL_STOCK.replace('/config/stock?', '/config/ofertas?');
+  const plano = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, 'stringValue' in v ? v.stringValue : 'integerValue' in v ? Number(v.integerValue) : 'booleanValue' in v ? v.booleanValue : null]));
+  const leerMapaConfig = async (url, campo) => {
+    const r = await fetch(url, { cache: 'no-store' });
+    if (r.status === 404) return [];
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const mapa = ((((await r.json()).fields || {})[campo] || {}).mapValue || {}).fields || {};
+    return Object.entries(mapa).map(([id, v]) => ({ ...plano((v.mapValue || {}).fields), id }));
+  };
+  const texto = (v, min, max) => typeof v === 'string' && v.length >= min && v.length <= max;
+  const entero = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+  const crearLista = (url, campo, clave, valida, evento) => {
+    let lista = [], pidiendo = null;
+    try { lista = valida(JSON.parse(localStorage.getItem(clave))); } catch (e) {}
+    const actualizar = () => pidiendo || (pidiendo = leerMapaConfig(url, campo)
+      .then(l => {
+        l = valida(l);
+        if (JSON.stringify(l) !== JSON.stringify(lista)) {
+          lista = l;
+          try { localStorage.setItem(clave, JSON.stringify(l)); } catch (e) {}
+          document.dispatchEvent(new CustomEvent(evento));
+        }
+      })
+      .catch(e => console.warn('[Z18 ' + campo + '] No se pudo leer:', e.message))        // si falla se conserva lo último que se sabía
+      .finally(() => { pidiendo = null; }));
+    return { actualizar, lista: () => lista };
+  };
+  const listaAvisos = crearLista(URL_AVISOS, 'avisos', 'z18_avisos_cfg',
+    l => (Array.isArray(l) ? l : []).filter(a => a && /^a[a-z0-9]{10}$/.test(a.id) && texto(a.titulo, 2, 60) && texto(a.texto || '', 0, 200) && entero(a.hasta, 0, 9e15) && entero(a.creado, 0, 9e15)).sort((a, b) => b.creado - a.creado), 'z18:avisos');
+  const listaOfertas = crearLista(URL_OFERTAS, 'ofertas', 'z18_ofertas_cfg',
+    l => (Array.isArray(l) ? l : []).filter(o => o && /^o[a-z0-9]{10}$/.test(o.id) && texto(o.nombre, 2, 60) && entero(o.precio, 1, 100000) && entero(o.hasta, 1, 9e15)).sort((a, b) => a.creado - b.creado), 'z18:ofertas');
+  const stylePromo = document.createElement('style');
+  stylePromo.textContent = '.z18-franja{position:relative;background:#ffb700;color:#1a1200;padding:.55rem 2.6rem .55rem 1rem;text-align:center;font-size:.9rem;line-height:1.35}.z18-franja p{margin:0}.z18-franja button{position:absolute;right:.4rem;top:50%;transform:translateY(-50%);min-width:2.25rem;min-height:2.25rem;border:0;background:transparent;color:inherit;font-size:1.5rem;line-height:1;cursor:pointer}.z18-antes{text-decoration:line-through;opacity:.65;font-size:.72em;margin-right:.4em;font-weight:500}';
+  document.head.appendChild(stylePromo);
+
   const css = document.createElement('style');
   css.textContent = '[data-add].z18-agotado{opacity:.55;cursor:not-allowed;filter:grayscale(1)}'
     + '.menu-card.z18-sin-stock .photo img{filter:grayscale(1);opacity:.5}';
@@ -153,9 +189,11 @@
     .catch(e => console.warn('[Z18 stock] No se pudo leer el stock:', e.message))
     .finally(() => { pidiendo = null; }));
 
-  const actualizar = () => Promise.all([actualizarStock(), actualizarLocal(), actualizarCarta(), actualizarNuevos()]);
+  const actualizar = () => Promise.all([actualizarStock(), actualizarLocal(), actualizarCarta(), actualizarNuevos(), listaAvisos.actualizar(), listaOfertas.actualizar()]);
 
   window.Z18Stock = { agotado, actualizar, pintar, modoLocal, carta: () => carta,
+                     avisos: () => listaAvisos.lista().filter(a => !a.hasta || a.hasta > Date.now()),
+                     ofertas: () => Object.fromEntries(listaOfertas.lista().filter(o => o.hasta > Date.now()).map(o => [o.nombre, { precio: o.precio, hasta: o.hasta }])),
                      nuevos: () => productos.map(p => ({ ...p, foto: fotos[p.id] ? fotos[p.id].foto : '' })) };
 
   const arrancar = () => {

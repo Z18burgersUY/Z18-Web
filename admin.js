@@ -389,7 +389,7 @@ $('pestanas').addEventListener('click', e => { const b = e.target.closest('butto
 let ticTac = 0;
 const iniciarTablero = () => {
   pararTablero();
-  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta(); escucharNuevos();
+  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta(); escucharNuevos(); escucharAvisos();
   const tic = () => { $('reloj').textContent = hhmm(Date.now()); actualizarEdades(); pintarLocal(); if (Date.now() - escuchaDesde > RENOVAR_ESCUCHA_MS) escuchar(); };
   tic(); ticTac = setInterval(tic, 15000);
   window.addEventListener('online', alVolverLaRed); window.addEventListener('offline', alPerderLaRed);
@@ -402,7 +402,7 @@ function pararTablero() {
   window.removeEventListener('online', alVolverLaRed); window.removeEventListener('offline', alPerderLaRed);
   pedidos.clear(); vistos.clear(); sinVer.clear(); enEspera.clear(); movidos.clear(); tarjetas.clear(); sembrado = false; reintentoN = 0;
   ESTADOS.forEach(k => $(COLUMNA[k]).replaceChildren());
-  pararStock(); pararLocal(); pararCarta(); pararNuevos(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
+  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
 }
 
 // ───────────────────────── 7) Códigos de Puntos Z ─────────────────────────
@@ -1006,6 +1006,100 @@ const escucharNuevos = () => {
 function pararNuevos() {
   if (nuevosBaja) { nuevosBaja(); nuevosBaja = null; }
   nuevos = {}; nuevosListos = false; limpiarForm(); pintarNuevos();
+}
+
+// ───────────────────────── Avisos y ofertas (Actualización 4) ─────────────────────────
+// config/avisos = { avisos: { id: { titulo, texto, hasta, creado } } } · config/ofertas = { ofertas: { id: { nombre, precio, hasta, creado } } }
+// hasta = instante (ms) en que se apaga solo; 0 = sin fecha. La web ignora lo vencido; acá se limpia al crear algo nuevo.
+const MAX_AVISOS = 10, MAX_OFERTAS = 20;
+let avisosCfg = {}, ofertasCfg = {}, avisosBaja = null, ofertasBaja = null, avOk = false, ofOk = false, guardandoPromo = false;
+const refAvisos = () => fb.doc(fb.db, 'config', 'avisos'), refOfertas = () => fb.doc(fb.db, 'config', 'ofertas');
+const cuando = ms => (ms ? new Date(ms).toLocaleString('es-UY', { dateStyle: 'short', timeStyle: 'short' }) : 'sin fecha de fin');
+const idDe = pref => pref + Array.from(crypto.getRandomValues(new Uint8Array(10)), x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join('');
+const leerFecha = v => (v ? new Date(v).getTime() : 0);                 // '' = sin fecha; fecha rota = NaN
+const fechaOk = (t, ahora, obligatoria) => (t ? Number.isFinite(t) && t > ahora && t <= ahora + 366 * 864e5 : !obligatoria);
+const errorPromo = e => (e && e.code === 'permission-denied'
+  ? 'Firebase no lo permitió. Falta publicar las reglas de Avisos y ofertas en Firebase → Firestore → Reglas.'
+  : 'No se pudo conectar. Revisá internet e intentá de nuevo.');
+const puedePromo = () => { $('avGuardar').disabled = !avOk || guardandoPromo; $('ofGuardar').disabled = !ofOk || guardandoPromo; };
+Object.keys(PRECIO_ORIGINAL).filter(n => !n.startsWith('Mejora')).forEach(n => $('ofProducto').append(el('option', { value: n }, n)));
+const notaOferta = () => { const n = $('ofProducto').value; $('ofActual').textContent = n ? `Precio actual: ${dinero(precioDe(n))}` : ''; };
+$('ofProducto').addEventListener('change', notaOferta); notaOferta();
+
+const guardarPromo = async (ref, campo, id, dato, vencidos, boton, textoBoton, errorEl, form) => {
+  guardandoPromo = true; puedePromo(); boton.textContent = 'Guardando…';
+  try {
+    const mapa = { [id]: dato };
+    vencidos.forEach(v => { mapa[v] = fb.deleteField(); });
+    await conTiempo(fb.setDoc(ref, { [campo]: mapa, ...firma() }, { merge: true }));
+    form.reset(); notaOferta(); avisar('Listo: ya está en la web');
+  } catch (e) {
+    console.error('[Z18 promos]', e);
+    errorEl.textContent = e && e.code === 'timeout' ? 'Firebase no respondió. Antes de repetirlo, fijate si ya aparece en la lista.' : errorPromo(e);
+  } finally { guardandoPromo = false; boton.textContent = textoBoton; puedePromo(); }
+};
+const vencidosDe = (cfg, ahora) => Object.entries(cfg).filter(([, v]) => v.hasta && v.hasta <= ahora).map(([id]) => id);
+
+$('formAviso').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!usuario || !avOk || guardandoPromo) return;
+  const titulo = $('avTit').value.replace(/\s+/g, ' ').trim(), texto = $('avTexto').value.replace(/\s+/g, ' ').trim(), hasta = leerFecha($('avHasta').value), ahora = Date.now();
+  const venc = vencidosDe(avisosCfg, ahora), vigentes = Object.keys(avisosCfg).length - venc.length;
+  const error = titulo.length < 2 || titulo.length > 60 ? 'El título tiene que tener de 2 a 60 letras.'
+    : texto.length > 200 ? 'El texto puede tener hasta 200 letras.'
+    : !fechaOk(hasta, ahora, false) ? 'La fecha de fin tiene que ser futura (y dentro de un año).'
+    : vigentes >= MAX_AVISOS ? `Ya hay ${MAX_AVISOS} avisos activos. Apagá alguno.` : '';
+  $('avError').textContent = error;
+  if (!error) guardarPromo(refAvisos(), 'avisos', idDe('a'), { titulo, texto, hasta, creado: ahora }, venc, $('avGuardar'), 'Publicar aviso', $('avError'), $('formAviso'));
+});
+$('formOferta').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!usuario || !ofOk || guardandoPromo) return;
+  const nombre = $('ofProducto').value, precio = Number($('ofPrecio').value), hasta = leerFecha($('ofHasta').value), ahora = Date.now();
+  const venc = vencidosDe(ofertasCfg, ahora), vigentes = Object.entries(ofertasCfg).filter(([id]) => !venc.includes(id));
+  const error = !(nombre in PRECIO_ORIGINAL) ? 'Elegí un producto.'
+    : !Number.isInteger(precio) || precio < 1 ? 'El precio tiene que ser un número entero mayor que 0.'
+    : precio >= precioDe(nombre) ? `La oferta tiene que ser menor al precio actual (${dinero(precioDe(nombre))}).`
+    : !hasta || !fechaOk(hasta, ahora, true) ? 'Elegí cuándo termina la oferta (una fecha futura, dentro de un año).'
+    : vigentes.some(([, v]) => v.nombre === nombre) ? 'Ese producto ya tiene una oferta activa. Apagala primero.'
+    : vigentes.length >= MAX_OFERTAS ? `Ya hay ${MAX_OFERTAS} ofertas activas. Apagá alguna.` : '';
+  $('ofError').textContent = error;
+  if (!error) guardarPromo(refOfertas(), 'ofertas', idDe('o'), { nombre, precio, hasta, creado: ahora }, venc, $('ofGuardar'), 'Activar oferta', $('ofError'), $('formOferta'));
+});
+const apagarPromo = async (ref, campo, id, que) => {
+  if (!usuario || !window.confirm(`¿Apagar ${que}?`)) return;
+  try { await conTiempo(fb.setDoc(ref, { [campo]: { [id]: fb.deleteField() }, ...firma() }, { merge: true })); }
+  catch (e) { console.error('[Z18 promos]', e); avisar(errorPromo(e), true); }
+};
+const pintarPromos = () => {
+  const ahora = Date.now();
+  const fila = (id, titulo, detalle, vencido, ref, campo, que) => el('div', { class: 'pr-item' + (vencido ? ' oculto' : ''), dataset: { id } },
+    el('span', null, titulo, el('small', { class: 'suave' }, vencido ? `${detalle} · vencido` : detalle)),
+    el('div', { class: 'pr-acciones' }, el('button', { type: 'button', class: 'btn chico peligro', onclick: () => apagarPromo(ref, campo, id, que) }, vencido ? 'Quitar' : 'Apagar')));
+  $('avLista').replaceChildren(...Object.entries(avisosCfg).sort((a, b) => b[1].creado - a[1].creado).map(([id, v]) =>
+    fila(id, v.titulo, `hasta: ${cuando(v.hasta)}`, v.hasta && v.hasta <= ahora, refAvisos(), 'avisos', `el aviso «${v.titulo}»`)));
+  $('ofLista').replaceChildren(...Object.entries(ofertasCfg).sort((a, b) => a[1].creado - b[1].creado).map(([id, v]) =>
+    fila(id, v.nombre, `${dinero(v.precio)} (antes ${dinero(precioDe(v.nombre) || 0)}) · hasta ${cuando(v.hasta)}`, v.hasta <= ahora, refOfertas(), 'ofertas', `la oferta de «${v.nombre}»`)));
+};
+const estadoPromo = (snap, n, max, vacio) => (snap.metadata.hasPendingWrites ? 'Guardando… (todavía no llegó a la web)' : snap.metadata.fromCache ? 'Sin conexión: puede no estar al día.' : n ? `${n} de ${max}` : vacio);
+function escucharAvisos() {
+  pararAvisos();
+  $('avEstado').textContent = $('ofEstado').textContent = 'Cargando…';
+  avisosBaja = fb.onSnapshot(refAvisos(), { includeMetadataChanges: true }, snap => {
+    avisosCfg = (snap.exists() && snap.data().avisos) || {}; avOk = true; pintarPromos(); puedePromo();
+    $('avEstado').textContent = estadoPromo(snap, Object.keys(avisosCfg).length, MAX_AVISOS, 'No hay avisos.');
+  }, e => { console.error('[Z18 avisos]', e); $('avEstado').textContent = errorPromo(e); });
+  ofertasBaja = fb.onSnapshot(refOfertas(), { includeMetadataChanges: true }, snap => {
+    ofertasCfg = (snap.exists() && snap.data().ofertas) || {}; ofOk = true; pintarPromos(); puedePromo();
+    $('ofEstado').textContent = estadoPromo(snap, Object.keys(ofertasCfg).length, MAX_OFERTAS, 'No hay ofertas.');
+  }, e => { console.error('[Z18 ofertas]', e); $('ofEstado').textContent = errorPromo(e); });
+}
+function pararAvisos() {
+  if (avisosBaja) { avisosBaja(); avisosBaja = null; }
+  if (ofertasBaja) { ofertasBaja(); ofertasBaja = null; }
+  avisosCfg = {}; ofertasCfg = {}; avOk = ofOk = false; guardandoPromo = false;
+  $('formAviso').reset(); $('formOferta').reset(); $('avError').textContent = $('ofError').textContent = '';
+  pintarPromos(); puedePromo();
 }
 
 // ───────────────────────── 8) Arranque ─────────────────────────

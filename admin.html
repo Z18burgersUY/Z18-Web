@@ -97,6 +97,7 @@
       <button type="button" class="btn" data-modo="local" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-store"/></svg><span>Local</span></button>
       <button type="button" class="btn" data-modo="precios" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-ticket"/></svg><span>Precios</span></button>
       <button type="button" class="btn" data-modo="nuevos" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><span>Nuevos</span></button>
+      <button type="button" class="btn" data-modo="avisos" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span>Avisos</span></button>
     </nav>
     <div class="herramientas">
       <span id="reloj" class="reloj" aria-label="Hora de Montevideo"></span>
@@ -148,6 +149,43 @@
     <summary>Cancelados <b id="cNcancelado">0</b></summary>
     <div id="lCancelado" class="lista"></div>
   </details>
+
+  <!-- ═══ Avisos y ofertas (Actualización 4) ═══ -->
+  <section id="panelAvisos" class="stock nuevos" aria-labelledby="avTitulo">
+    <div class="caja">
+      <form id="formAviso" novalidate>
+        <h3 id="avTitulo">Aviso para los clientes</h3>
+        <p class="suave chico">Sale en una franja arriba de la web y en la campanita 🔔.</p>
+        <label for="avTit">Título</label>
+        <input id="avTit" type="text" maxlength="60" autocomplete="off" placeholder="Ej: Hoy el delivery demora más">
+        <label for="avTexto">Texto (opcional)</label>
+        <textarea id="avTexto" maxlength="200" rows="2" placeholder="Ej: Estamos con mucho pedido, unos 50 minutos."></textarea>
+        <label for="avHasta">Se apaga solo el (opcional)</label>
+        <input id="avHasta" type="datetime-local">
+        <p id="avError" class="error" role="alert"></p>
+        <button id="avGuardar" class="btn principal grande" type="submit" disabled>Publicar aviso</button>
+      </form>
+      <p id="avEstado" class="suave chico" role="status"></p>
+      <div id="avLista" class="nv-lista"></div>
+    </div>
+    <div class="caja">
+      <form id="formOferta" novalidate>
+        <h3>Oferta en un producto</h3>
+        <p class="suave chico">El cliente ve el precio de antes tachado y el carrito cobra el de oferta hasta la fecha que elijas.</p>
+        <label for="ofProducto">Producto</label>
+        <select id="ofProducto"></select>
+        <p id="ofActual" class="suave chico"></p>
+        <label for="ofPrecio">Precio en oferta ($)</label>
+        <input id="ofPrecio" type="number" inputmode="numeric" min="1" max="100000" step="1">
+        <label for="ofHasta">Termina el</label>
+        <input id="ofHasta" type="datetime-local">
+        <p id="ofError" class="error" role="alert"></p>
+        <button id="ofGuardar" class="btn principal grande" type="submit" disabled>Activar oferta</button>
+      </form>
+      <p id="ofEstado" class="suave chico" role="status"></p>
+      <div id="ofLista" class="nv-lista"></div>
+    </div>
+  </section>
 
   <!-- ═══ Productos nuevos (3B) ═══ -->
   <section id="panelNuevos" class="stock nuevos" aria-labelledby="nvTitulo">
