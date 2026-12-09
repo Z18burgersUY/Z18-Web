@@ -98,6 +98,7 @@
       <button type="button" class="btn" data-modo="precios" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-ticket"/></svg><span>Precios</span></button>
       <button type="button" class="btn" data-modo="nuevos" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><span>Nuevos</span></button>
       <button type="button" class="btn" data-modo="avisos" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span>Avisos</span></button>
+      <button type="button" class="btn" data-modo="resumen" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-motorcycle"/></svg><span>Resumen</span></button>
     </nav>
     <div class="herramientas">
       <span id="reloj" class="reloj" aria-label="Hora de Montevideo"></span>
@@ -149,6 +150,25 @@
     <summary>Cancelados <b id="cNcancelado">0</b></summary>
     <div id="lCancelado" class="lista"></div>
   </details>
+
+  <!-- ═══ Resumen de ventas (Actualización 5) ═══ -->
+  <section id="panelResumen" class="stock" aria-labelledby="rsTitulo">
+    <div class="caja">
+      <h3 id="rsTitulo">Resumen de ventas</h3>
+      <div id="rsPeriodos" class="rs-periodos" role="group" aria-label="Período">
+        <button type="button" class="btn chico" data-per="hoy" aria-pressed="true">Hoy</button>
+        <button type="button" class="btn chico" data-per="ayer" aria-pressed="false">Ayer</button>
+        <button type="button" class="btn chico" data-per="sem" aria-pressed="false">7 días</button>
+        <button type="button" class="btn chico" data-per="mes" aria-pressed="false">30 días</button>
+        <button type="button" id="rsActualizar" class="btn chico">Actualizar</button>
+      </div>
+      <p id="rsEstado" class="suave chico" role="status"></p>
+      <div id="rsNumeros" class="rs-nums"></div>
+      <p class="suave chico">Cuenta los pedidos enviados desde la web, incluso los que todavía no se entregaron. No cuenta los cancelados ni lo vendido en el local sin pasar por la web.</p>
+    </div>
+    <div class="caja"><h3>Más pedidos</h3><div id="rsProductos" class="rs-lista"></div></div>
+    <div class="caja"><h3 id="rsGraficoTitulo">Ventas</h3><div id="rsGrafico" class="rs-lista"></div></div>
+  </section>
 
   <!-- ═══ Avisos y ofertas (Actualización 4) ═══ -->
   <section id="panelAvisos" class="stock nuevos" aria-labelledby="avTitulo">

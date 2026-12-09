@@ -402,7 +402,7 @@ function pararTablero() {
   window.removeEventListener('online', alVolverLaRed); window.removeEventListener('offline', alPerderLaRed);
   pedidos.clear(); vistos.clear(); sinVer.clear(); enEspera.clear(); movidos.clear(); tarjetas.clear(); sembrado = false; reintentoN = 0;
   ESTADOS.forEach(k => $(COLUMNA[k]).replaceChildren());
-  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
+  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); pararResumen(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
 }
 
 // ───────────────────────── 7) Códigos de Puntos Z ─────────────────────────
@@ -484,6 +484,7 @@ const copiar = async (texto, aviso) => {
 // ── Secciones del panel: Pedidos / Códigos (el cambio es solo de estilos: la escucha de pedidos y la alerta siguen andando en las dos) ──
 const verModo = m => {
   $('vTablero').dataset.modo = m;
+  if (m === 'resumen') cargarResumen();
   document.querySelectorAll('#modos button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.modo === m)));
 };
 $('modos').addEventListener('click', e => { const b = e.target.closest('button[data-modo]'); if (b) verModo(b.dataset.modo); });
@@ -1101,6 +1102,59 @@ function pararAvisos() {
   $('formAviso').reset(); $('formOferta').reset(); $('avError').textContent = $('ofError').textContent = '';
   pintarPromos(); puedePromo();
 }
+
+// ───────────────────────── Resumen de ventas (Actualización 5) ─────────────────────────
+// Lee los pedidos del período (solo el personal puede) y los suma acá, sin guardar nada. Los días se cuentan en hora de Uruguay (UTC-3, sin horario de verano).
+const UY_MS = 3 * 3600e3, DIA_RS = 864e5, MAX_RESUMEN = 1000;
+const inicioDiaUY = ms => Math.floor((ms - UY_MS) / DIA_RS) * DIA_RS + UY_MS;
+const PERIODOS_RS = {
+  hoy: ['Hoy', h => [h, h + DIA_RS]], ayer: ['Ayer', h => [h - DIA_RS, h]],
+  sem: ['Últimos 7 días', h => [h - 6 * DIA_RS, h + DIA_RS]], mes: ['Últimos 30 días', h => [h - 29 * DIA_RS, h + DIA_RS]]
+};
+let rsPeriodo = 'hoy', rsSeq = 0;
+const DIAS_CORTO = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const fila_rs = (titulo, detalle, pct) => el('div', { class: 'rs-fila' }, el('div', null, el('span', null, titulo), el('small', null, detalle)), el('div', { class: 'rs-barra' }, el('i', { style: `width:${Math.max(0, Math.min(100, pct))}%` })));
+const pintarResumen = (lista, parcial) => {
+  const validos = lista.filter(o => o.estado !== 'cancelado'), cancelados = lista.length - validos.length;
+  const ventas = validos.reduce((s, o) => s + o.total, 0), entregados = validos.filter(o => o.estado === 'entregado').length;
+  $('rsNumeros').replaceChildren(...[[dinero(ventas), 'Ventas'], [String(validos.length), 'Pedidos'], [dinero(validos.length ? Math.round(ventas / validos.length) : 0), 'Pedido promedio'], [String(entregados), 'Entregados'], [String(cancelados), 'Cancelados']]
+    .map(([v, t]) => el('div', { class: 'rs-num' }, el('b', null, v), el('span', null, t))));
+  const prod = new Map();
+  validos.forEach(o => o.items.forEach(t => { const m = /^(\d{1,3}) x (.+)$/.exec(t), n = m ? m[2] : t; prod.set(n, (prod.get(n) || 0) + (m ? Number(m[1]) : 1)); }));
+  const top = [...prod].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 10);
+  $('rsProductos').replaceChildren(...(top.length ? top.map(([n, q]) => fila_rs(n, `${q} u.`, q / top[0][1] * 100)) : [el('p', { class: 'suave chico' }, 'Todavía no hay pedidos en este período.')]));
+  const porHora = rsPeriodo === 'hoy' || rsPeriodo === 'ayer', cub = new Map();
+  if (!porHora) { const [d, h] = PERIODOS_RS[rsPeriodo][1](inicioDiaUY(Date.now())); for (let t = d; t < h; t += DIA_RS) cub.set(t, { n: 0, v: 0 }); }
+  validos.forEach(o => { const k = porHora ? new Date(o.creado - UY_MS).getUTCHours() : inicioDiaUY(o.creado), c = cub.get(k) || { n: 0, v: 0 }; c.n++; c.v += o.total; cub.set(k, c); });
+  const filas = [...cub].sort((a, b) => a[0] - b[0]), max = Math.max(1, ...filas.map(([, c]) => c.v));
+  $('rsGraficoTitulo').textContent = porHora ? 'Ventas por hora' : 'Ventas por día';
+  $('rsGrafico').replaceChildren(...(filas.length ? filas.map(([k, c]) => {
+    const f = porHora ? `${String(k).padStart(2, '0')} h` : (d => `${DIAS_CORTO[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`)(new Date(k - UY_MS));
+    return fila_rs(f, `${c.n} ped. · ${dinero(c.v)}`, c.v / max * 100);
+  }) : [el('p', { class: 'suave chico' }, 'Todavía no hay pedidos en este período.')]));
+  $('rsEstado').textContent = `${PERIODOS_RS[rsPeriodo][0]} · actualizado ${hhmm(Date.now())}` + (parcial ? ` · Hay ${MAX_RESUMEN} pedidos o más: el resumen puede estar incompleto.` : '');
+};
+const limpiarResumen = texto => { $('rsNumeros').replaceChildren(); $('rsProductos').replaceChildren(); $('rsGrafico').replaceChildren(); $('rsEstado').textContent = texto || ''; };
+async function cargarResumen() {
+  if (!usuario) return;
+  const mia = ++rsSeq, [desde, hasta] = PERIODOS_RS[rsPeriodo][1](inicioDiaUY(Date.now()));
+  $('rsEstado').textContent = 'Cargando…'; $('rsActualizar').disabled = true;
+  try {
+    const snap = await conTiempo(fb.getDocs(fb.query(fb.collection(fb.db, 'pedidos'), fb.where('createdAt', '>=', fb.Timestamp.fromMillis(desde)), fb.where('createdAt', '<', fb.Timestamp.fromMillis(hasta)), fb.orderBy('createdAt', 'desc'), fb.limit(MAX_RESUMEN))));
+    if (mia !== rsSeq) return;
+    pintarResumen(snap.docs.map(d => normalizar(d.id, d.data({ serverTimestamps: 'estimate' }))).filter(o => o.creado), snap.docs.length >= MAX_RESUMEN);
+  } catch (e) {
+    if (mia !== rsSeq) return;
+    console.error('[Z18 resumen]', e);
+    limpiarResumen(e && e.code === 'permission-denied' ? 'Firebase no dejó leer los pedidos.' : 'No se pudo cargar. Revisá internet y tocá Actualizar.');
+  } finally { if (mia === rsSeq) $('rsActualizar').disabled = false; }
+}
+function pararResumen() { rsSeq++; rsPeriodo = 'hoy'; limpiarResumen(''); document.querySelectorAll('#rsPeriodos [data-per]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.per === 'hoy'))); $('rsActualizar').disabled = false; }
+$('rsPeriodos').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.per) { rsPeriodo = b.dataset.per; document.querySelectorAll('#rsPeriodos [data-per]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }
+  cargarResumen();
+});
 
 // ───────────────────────── 8) Arranque ─────────────────────────
 const arrancar = async () => {
