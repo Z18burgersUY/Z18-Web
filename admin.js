@@ -272,7 +272,7 @@ const alSnapshot = snap => {
     if (nuevos.length) anunciar(nuevos.length === 1 ? `Pedido nuevo de ${nuevos[0].nombre}` : `${nuevos.length} pedidos nuevos`);
   }
   [...sinVer].forEach(id => { const o = pedidos.get(id); if (!o || o.estado !== 'pendiente') sinVer.delete(id); });   // lo que ya no está pendiente deja de pedir atención
-  render(); alertar();
+  render(); alertar(); programarCocina();
 };
 const alErrorEscucha = e => {
   console.error('[Z18 cocina] La escucha de pedidos se cortó:', e);
@@ -389,7 +389,7 @@ $('pestanas').addEventListener('click', e => { const b = e.target.closest('butto
 let ticTac = 0;
 const iniciarTablero = () => {
   pararTablero();
-  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta(); escucharNuevos(); escucharAvisos();
+  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta(); escucharNuevos(); escucharAvisos(); escucharEntrega();
   const tic = () => { $('reloj').textContent = hhmm(Date.now()); actualizarEdades(); pintarLocal(); if (Date.now() - escuchaDesde > RENOVAR_ESCUCHA_MS) escuchar(); };
   tic(); ticTac = setInterval(tic, 15000);
   window.addEventListener('online', alVolverLaRed); window.addEventListener('offline', alPerderLaRed);
@@ -402,7 +402,7 @@ function pararTablero() {
   window.removeEventListener('online', alVolverLaRed); window.removeEventListener('offline', alPerderLaRed);
   pedidos.clear(); vistos.clear(); sinVer.clear(); enEspera.clear(); movidos.clear(); tarjetas.clear(); sembrado = false; reintentoN = 0;
   ESTADOS.forEach(k => $(COLUMNA[k]).replaceChildren());
-  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); pararResumen(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
+  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); pararResumen(); pararEntrega(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
 }
 
 // ───────────────────────── 7) Códigos de Puntos Z ─────────────────────────
@@ -1155,6 +1155,79 @@ $('rsPeriodos').addEventListener('click', e => {
   if (b.dataset.per) { rsPeriodo = b.dataset.per; document.querySelectorAll('#rsPeriodos [data-per]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }
   cargarResumen();
 });
+
+// ───────────────────────── Tiempo estimado de entrega (Actualización 6) ─────────────────────────
+// config/entrega = { activo, clave, lat, lng, baseMin, porPedidoMin, margenMin, maxKm } · config/cocina = { activos } (lo publica este panel mientras está abierto)
+const POR_DEFECTO_ENTREGA = { activo: false, proveedor: 'ors', clave: '', lat: '', lng: '', baseMin: 15, porPedidoMin: 3, margenMin: 5, maxKm: 15 };
+let entregaCfg = { ...POR_DEFECTO_ENTREGA }, entregaBaja = null, entregaOk = false, entregaTocada = false, guardandoEntrega = false;
+let cocinaTimer = 0, cocinaTic = 0, cocinaUltimo = -1, cocinaLatido = 0;
+const refEntrega = () => fb.doc(fb.db, 'config', 'entrega'), refCocina = () => fb.doc(fb.db, 'config', 'cocina');
+const activosCocina = () => [...pedidos.values()].filter(o => o.estado === 'pendiente' || o.estado === 'preparando').length;
+const textoCocina = () => { const n = activosCocina(), m = Math.min(90, (Number(entregaCfg.baseMin) || 0) + (Number(entregaCfg.porPedidoMin) || 0) * n); return `Ahora en cocina: ${n} pedido(s) · la cocina tardaría unos ${m} min.`; };
+const errorEntrega = e => (e && e.code === 'permission-denied'
+  ? 'Firebase no lo permitió. Falta publicar las reglas de Entrega en Firebase → Firestore → Reglas.'
+  : 'No se pudo conectar. Revisá internet e intentá de nuevo.');
+const etiquetaClave = () => { $('enClaveEt').textContent = $('enProveedor').value === 'google' ? 'Clave de Google Maps' : 'Clave de OpenRouteService'; };
+$('enProveedor').addEventListener('change', etiquetaClave);
+const llenarEntrega = () => {
+  const c = entregaCfg;
+  $('enActivo').checked = c.activo === true; $('enProveedor').value = c.proveedor === 'google' ? 'google' : 'ors'; etiquetaClave(); $('enClave').value = c.clave || '';
+  $('enLat').value = c.lat === '' ? '' : String(c.lat); $('enLng').value = c.lng === '' ? '' : String(c.lng);
+  $('enBase').value = c.baseMin; $('enPor').value = c.porPedidoMin; $('enMargen').value = c.margenMin; $('enKm').value = c.maxKm;
+};
+['enActivo', 'enProveedor', 'enClave', 'enLat', 'enLng', 'enBase', 'enPor', 'enMargen', 'enKm'].forEach(id => $(id).addEventListener('input', () => { entregaTocada = true; }));
+const numeroEn = (id, lo, hi) => { const v = Number($(id).value.replace(',', '.')); return $(id).value.trim() !== '' && Number.isFinite(v) && v >= lo && v <= hi ? v : null; };
+$('formEntrega').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!usuario || !entregaOk || guardandoEntrega) return;
+  const activo = $('enActivo').checked, clave = $('enClave').value.trim(), proveedor = $('enProveedor').value === 'google' ? 'google' : 'ors';
+  const lat = numeroEn('enLat', -35.5, -30), lng = numeroEn('enLng', -58.5, -53), baseMin = numeroEn('enBase', 0, 90), porPedidoMin = numeroEn('enPor', 0, 30), margenMin = numeroEn('enMargen', 0, 30), maxKm = numeroEn('enKm', 1, 60);
+  const error = activo && proveedor === 'google' && !/^AIza[0-9A-Za-z_-]{35}$/.test(clave) ? 'La clave de Google Maps no parece válida (empieza con AIza y tiene 39 caracteres).'
+    : activo && proveedor === 'ors' && !/^[A-Za-z0-9_=.\-]{20,200}$/.test(clave) ? 'La clave de OpenRouteService no parece válida. Copiala completa, sin espacios.'
+    : activo && (lat === null || lng === null) ? 'Poné la latitud y la longitud del local (en Uruguay son números negativos, como -34.8 y -56.2).'
+    : [baseMin, porPedidoMin, margenMin, maxKm].some(v => v === null) ? 'Revisá los minutos y la distancia: tienen que ser números dentro de los límites.' : '';
+  $('enError').textContent = error;
+  if (error) return;
+  guardandoEntrega = true; $('enGuardar').disabled = true; $('enGuardar').textContent = 'Guardando…';
+  try {
+    await conTiempo(fb.setDoc(refEntrega(), { activo, proveedor, clave, lat: lat === null ? 0 : lat, lng: lng === null ? 0 : lng, baseMin, porPedidoMin, margenMin, maxKm, ...firma() }, { merge: true }));
+    entregaTocada = false; avisar('Entrega guardada'); cocinaUltimo = -1; programarCocina();
+  } catch (err) {
+    console.error('[Z18 entrega]', err);
+    $('enError').textContent = err && err.code === 'timeout' ? 'Firebase no respondió. Revisá si se guardó antes de repetirlo.' : errorEntrega(err);
+  } finally { guardandoEntrega = false; $('enGuardar').disabled = !entregaOk; $('enGuardar').textContent = 'Guardar'; }
+});
+async function publicarCocina() {
+  if (!usuario || !entregaOk || entregaCfg.activo !== true) return;
+  const n = activosCocina(), ahora = Date.now();
+  $('enCocina').textContent = textoCocina();
+  if (n === cocinaUltimo && ahora - cocinaLatido < 5 * 60e3) return;      // sin cambios: solo se repite cada 5 minutos para decir «sigo abierto»
+  cocinaUltimo = n; cocinaLatido = ahora;
+  try { await conTiempo(fb.setDoc(refCocina(), { activos: Math.min(n, 200), actualizadoEn: fb.serverTimestamp(), actualizadoPor: usuario.uid })); }
+  catch (e) { console.warn('[Z18 entrega] No se pudo publicar la carga de la cocina:', e); cocinaUltimo = -1; }
+}
+function programarCocina() { clearTimeout(cocinaTimer); cocinaTimer = setTimeout(publicarCocina, 2000); }
+function escucharEntrega() {
+  pararEntrega();
+  $('enEstado').textContent = 'Cargando…';
+  cocinaTic = setInterval(publicarCocina, 60000);
+  entregaBaja = fb.onSnapshot(refEntrega(), { includeMetadataChanges: true }, snap => {
+    const d = snap.exists() ? snap.data() : {};
+    entregaCfg = { ...POR_DEFECTO_ENTREGA, ...d, lat: Number.isFinite(d.lat) && (d.activo || d.lat) ? d.lat : '', lng: Number.isFinite(d.lng) && (d.activo || d.lng) ? d.lng : '' };
+    entregaOk = true;
+    if (!entregaTocada) llenarEntrega();
+    $('enGuardar').disabled = guardandoEntrega;
+    $('enEstado').textContent = snap.metadata.hasPendingWrites ? 'Guardando…' : snap.metadata.fromCache ? 'Sin conexión: puede no estar al día.' : entregaCfg.activo ? 'Activado: se muestra en la web.' : 'Apagado: la web no muestra el tiempo.';
+    $('enCocina').textContent = textoCocina();
+    programarCocina();
+  }, e => { console.error('[Z18 entrega]', e); $('enEstado').textContent = errorEntrega(e); });
+}
+function pararEntrega() {
+  if (entregaBaja) { entregaBaja(); entregaBaja = null; }
+  clearTimeout(cocinaTimer); clearInterval(cocinaTic); cocinaTic = 0; cocinaUltimo = -1;
+  entregaCfg = { ...POR_DEFECTO_ENTREGA }; entregaOk = false; entregaTocada = false; guardandoEntrega = false;
+  llenarEntrega(); $('enError').textContent = ''; $('enGuardar').disabled = true; $('enCocina').textContent = '';
+}
 
 // ───────────────────────── 8) Arranque ─────────────────────────
 const arrancar = async () => {

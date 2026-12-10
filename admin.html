@@ -99,6 +99,7 @@
       <button type="button" class="btn" data-modo="nuevos" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><span>Nuevos</span></button>
       <button type="button" class="btn" data-modo="avisos" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span>Avisos</span></button>
       <button type="button" class="btn" data-modo="resumen" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-motorcycle"/></svg><span>Resumen</span></button>
+      <button type="button" class="btn" data-modo="entrega" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-location-dot"/></svg><span>Entrega</span></button>
     </nav>
     <div class="herramientas">
       <span id="reloj" class="reloj" aria-label="Hora de Montevideo"></span>
@@ -150,6 +151,42 @@
     <summary>Cancelados <b id="cNcancelado">0</b></summary>
     <div id="lCancelado" class="lista"></div>
   </details>
+
+  <!-- ═══ Tiempo estimado de entrega (Actualización 6) ═══ -->
+  <section id="panelEntrega" class="stock nuevos" aria-labelledby="enTitulo">
+    <form id="formEntrega" class="caja" novalidate>
+      <h3 id="enTitulo">Tiempo estimado de entrega</h3>
+      <p class="suave chico">Cuando el cliente escribe su dirección, la web calcula el viaje en auto desde el local y le suma la demora de la cocina.</p>
+      <label class="en-check"><input id="enActivo" type="checkbox"> Mostrar el tiempo estimado en la web</label>
+      <label for="enProveedor">Con qué se calcula el viaje</label>
+      <select id="enProveedor">
+        <option value="ors">OpenRouteService (mapas abiertos, gratis)</option>
+        <option value="google">Google Maps (pide tarjeta)</option>
+      </select>
+      <label for="enClave" id="enClaveEt">Clave de OpenRouteService</label>
+      <input id="enClave" type="text" maxlength="200" autocomplete="off" spellcheck="false" placeholder="AIza…">
+      <label for="enLat">Ubicación del local: latitud</label>
+      <input id="enLat" type="text" inputmode="decimal" autocomplete="off" placeholder="-34.8">
+      <label for="enLng">Ubicación del local: longitud</label>
+      <input id="enLng" type="text" inputmode="decimal" autocomplete="off" placeholder="-56.2">
+      <label for="enBase">Minutos de cocina con la cocina vacía</label>
+      <input id="enBase" type="number" inputmode="numeric" min="0" max="90" step="1">
+      <label for="enPor">Minutos extra por cada pedido en cocina</label>
+      <input id="enPor" type="number" inputmode="numeric" min="0" max="30" step="1">
+      <label for="enMargen">Margen para entregar (minutos)</label>
+      <input id="enMargen" type="number" inputmode="numeric" min="0" max="30" step="1">
+      <label for="enKm">Distancia máxima de reparto (km)</label>
+      <input id="enKm" type="number" inputmode="numeric" min="1" max="60" step="1">
+      <p id="enError" class="error" role="alert"></p>
+      <button id="enGuardar" class="btn principal grande" type="submit" disabled>Guardar</button>
+      <p id="enEstado" class="suave chico" role="status"></p>
+    </form>
+    <div class="caja">
+      <h3>Cocina ahora</h3>
+      <p id="enCocina" class="suave"></p>
+      <p class="suave chico">La demora de la cocina se calcula con los pedidos pendientes y en preparación, y se publica mientras este panel esté abierto. Si lo cerrás, la web usa solo los minutos con la cocina vacía.</p>
+    </div>
+  </section>
 
   <!-- ═══ Resumen de ventas (Actualización 5) ═══ -->
   <section id="panelResumen" class="stock" aria-labelledby="rsTitulo">

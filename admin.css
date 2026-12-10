@@ -160,6 +160,10 @@ input:focus-visible { outline: 3px solid var(--oro); outline-offset: 1px; border
 .rs-fila small { color: var(--suave, #98a1ad); white-space: nowrap; }
 .rs-barra { height: .5rem; border-radius: 99px; background: #0e1115; overflow: hidden; }
 .rs-barra i { display: block; height: 100%; background: #ff5500; border-radius: 99px; }
+#vTablero[data-modo="entrega"] #pestanas, #vTablero[data-modo="entrega"] #tablero, #vTablero[data-modo="entrega"] #cancelados { display: none !important; }
+#vTablero:not([data-modo="entrega"]) #panelEntrega { display: none; }
+.en-check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; }
+.en-check input { width: 1.4rem; height: 1.4rem; }
 .nv-lista { display: grid; gap: .6rem; }
 .nv-lista .pr-item > span { display: grid; gap: .15rem; justify-items: start; }
 #vTablero[data-modo="precios"] #pestanas, #vTablero[data-modo="precios"] #tablero, #vTablero[data-modo="precios"] #cancelados { display: none !important; }

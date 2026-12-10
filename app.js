@@ -2421,3 +2421,85 @@ document.addEventListener('z18:ofertas', revisarOfertas);
 document.addEventListener('z18:avisos', () => { pintarFranja(); programarAvisos(); });
 setInterval(() => { revisarOfertas(); pintarFranja(); programarAvisos(); }, 30000);    // vence una oferta o un aviso: sale solo, sin esperar la próxima lectura
 revisarOfertas(); pintarFranja();
+
+
+/* ═══ Tiempo estimado de entrega (Actualización 6) ═══
+   Todo se configura en el panel (config/entrega) y la cocina publica cuántos pedidos tiene (config/cocina). Si algo falta o falla, simplemente no se muestra nada:
+   nunca bloquea el pedido. Google Maps (o OpenRouteService) se usa recién cuando el cliente escribe su dirección. */
+const ENTREGA = { gm: null, fallo: false, seq: 0, timer: 0 };
+const CLAVE_GOOGLE = /^AIza[0-9A-Za-z_-]{35}$/;
+const cargarGoogleMaps = clave => ENTREGA.gm || (ENTREGA.gm = new Promise((ok, mal) => {
+  window.gm_authFailure = () => { ENTREGA.fallo = true; console.error('[Z18] Google Maps rechazó la clave (revisá en Google Cloud: facturación, APIs activadas y restricción por sitio).'); mal(new Error('auth')); };
+  const s = document.createElement('script');
+  s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(clave)}&v=weekly&loading=async`; s.async = true;
+  s.onload = () => google.maps.importLibrary('routes').then(ok, mal);
+  s.onerror = () => mal(new Error('no se pudo descargar Google Maps'));
+  document.head.appendChild(s);
+}).catch(e => { if (!ENTREGA.fallo) ENTREGA.gm = null; throw e; }));
+const viajeDe = async (lib, origen, destino) => {
+  if (lib.Route && lib.Route.computeRoutes) {
+    const { routes } = await lib.Route.computeRoutes({ origin: origen, destination: destino, travelMode: 'DRIVING', fields: ['durationMillis', 'distanceMeters'] });
+    const r = routes && routes[0];
+    if (r && Number.isFinite(r.durationMillis)) return { min: r.durationMillis / 60000, km: (r.distanceMeters || 0) / 1000 };
+  }
+  if (lib.DirectionsService) {                                          // respaldo: el servicio anterior de Google
+    const res = await new lib.DirectionsService().route({ origin: origen, destination: destino, travelMode: 'DRIVING' });
+    const l = res.routes[0].legs[0]; return { min: l.duration.value / 60, km: l.distance.value / 1000 };
+  }
+  throw new Error('Google no devolvió una ruta');
+};
+const CLAVE_ORS = /^[A-Za-z0-9_=.\-]{20,200}$/;
+// OpenRouteService (mapas abiertos, gratis): se busca la dirección y después la ruta en auto entre el local y ese punto
+const viajeOrs = async (clave, origen, direccion) => {
+  const q = new URLSearchParams({ api_key: clave, text: `${direccion}, Montevideo, Uruguay`, 'boundary.country': 'UY', 'focus.point.lat': origen.lat, 'focus.point.lon': origen.lng, size: '1' });
+  const g = await fetch('https://api.openrouteservice.org/geocode/search?' + q);
+  if (!g.ok) throw new Error('buscar la dirección: HTTP ' + g.status);
+  const c = (((await g.json()).features || [])[0] || {}).geometry;
+  const [lng, lat] = (c && c.coordinates) || [];
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new Error('no se encontró la dirección');
+  if (Math.abs(lat - origen.lat) > 1 || Math.abs(lng - origen.lng) > 1) throw new Error('la dirección quedó fuera de Montevideo');
+  const r = await fetch(`https://api.openrouteservice.org/v2/directions/driving-car?api_key=${encodeURIComponent(clave)}&start=${origen.lng},${origen.lat}&end=${lng},${lat}`);
+  if (!r.ok) throw new Error('calcular la ruta: HTTP ' + r.status);
+  const s = ((((await r.json()).features || [])[0] || {}).properties || {}).summary;
+  if (!s || !Number.isFinite(s.duration)) throw new Error('no hay ruta');
+  return { min: s.duration / 60, km: (s.distance || 0) / 1000 };
+};
+const entre = (x, d, lo, hi) => (Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d);
+const estimarEntrega = async direccion => {
+  const cfg = await window.Z18Stock.config('entrega');
+  const ors = cfg.proveedor === 'ors';
+  if (cfg.activo !== true || !(ors ? CLAVE_ORS : CLAVE_GOOGLE).test(cfg.clave || '') || !Number.isFinite(cfg.lat) || !Number.isFinite(cfg.lng)) return null;   // sin configurar: no se muestra nada
+  const cocina = await window.Z18Stock.config('cocina').catch(() => ({}));
+  const fresco = Number.isFinite(cocina.actualizadoEn) && Date.now() - cocina.actualizadoEn < 20 * 60e3;   // si el panel de cocina está cerrado, el dato es viejo y no se usa
+  const activos = fresco && Number.isInteger(cocina.activos) ? entre(cocina.activos, 0, 0, 30) : 0;
+  const enCocina = Math.min(90, entre(cfg.baseMin, 15, 0, 90) + entre(cfg.porPedidoMin, 3, 0, 30) * activos);
+  const origen = { lat: cfg.lat, lng: cfg.lng };
+  const viaje = ors ? await viajeOrs(cfg.clave, origen, direccion) : await viajeDe(await cargarGoogleMaps(cfg.clave), origen, `${direccion}, Montevideo, Uruguay`);
+  const total = enCocina + viaje.min + entre(cfg.margenMin, 5, 0, 30), lo = Math.max(10, Math.floor(total / 5) * 5);
+  return { lo, hi: lo + 10, lejos: viaje.km > entre(cfg.maxKm, 15, 1, 60) };
+};
+const pintarTiempo = texto => {
+  let p = $('entTiempo');
+  if (!texto) { if (p) p.hidden = true; return; }
+  if (!p) { p = document.createElement('p'); p.id = 'entTiempo'; p.className = 'mt-1 text-xs text-muted'; p.setAttribute('aria-live', 'polite'); $('entDireccionErr').after(p); }
+  p.hidden = false; p.textContent = texto;
+};
+const revisarTiempo = () => {
+  clearTimeout(ENTREGA.timer);
+  const dir = limpioEnt($('entDireccion').value);
+  if (dir.length < 8 || ENTREGA.fallo) { ENTREGA.seq++; pintarTiempo(''); return; }
+  ENTREGA.timer = setTimeout(async () => {
+    const mia = ++ENTREGA.seq;
+    try {
+      const r = await estimarEntrega(dir);
+      if (mia !== ENTREGA.seq) return;
+      pintarTiempo(!r ? '' : r.lejos ? 'Tu dirección parece quedar lejos. Consultanos por WhatsApp antes de pedir.' : `⏱️ Tiempo estimado: entre ${r.lo} y ${r.hi} min (aproximado)`);
+    } catch (e) {
+      if (mia !== ENTREGA.seq) return;
+      console.warn('[Z18] No se pudo calcular el tiempo de entrega:', e && e.message);
+      pintarTiempo(ENTREGA.fallo ? '' : 'No pudimos calcular el tiempo con esa dirección. Podés pedir igual.');
+    }
+  }, 1200);
+};
+$('entDireccion').addEventListener('input', revisarTiempo);
+$('cartBtn').addEventListener('click', () => setTimeout(revisarTiempo, 400));      // la dirección puede venir guardada de antes

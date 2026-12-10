@@ -97,13 +97,26 @@
 
   // ── Actualización 4: avisos (franja + campanita) y ofertas con fecha de fin ──
   const URL_AVISOS = URL_STOCK.replace('/config/stock?', '/config/avisos?'), URL_OFERTAS = URL_STOCK.replace('/config/stock?', '/config/ofertas?');
-  const plano = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, 'stringValue' in v ? v.stringValue : 'integerValue' in v ? Number(v.integerValue) : 'booleanValue' in v ? v.booleanValue : null]));
+  const plano = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, 'stringValue' in v ? v.stringValue : 'integerValue' in v ? Number(v.integerValue) : 'booleanValue' in v ? v.booleanValue : 'doubleValue' in v ? Number(v.doubleValue) : 'timestampValue' in v ? Date.parse(v.timestampValue) : null]));
   const leerMapaConfig = async (url, campo) => {
     const r = await fetch(url, { cache: 'no-store' });
     if (r.status === 404) return [];
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const mapa = ((((await r.json()).fields || {})[campo] || {}).mapValue || {}).fields || {};
     return Object.entries(mapa).map(([id, v]) => ({ ...plano((v.mapValue || {}).fields), id }));
+  };
+  const cacheCfg = {};                                                  // Actualización 6: un documento suelto de config/, se pide solo cuando hace falta (30 s de memoria)
+  const leerConfig = nombre => {
+    if (!/^[a-z]+$/.test(nombre)) return Promise.reject(new Error('nombre inválido'));
+    const c = cacheCfg[nombre]; if (c && Date.now() - c.t < 30000) return c.p;
+    const p = fetch(URL_STOCK.replace('/config/stock?', `/config/${nombre}?`), { cache: 'no-store' }).then(async r => {
+      if (r.status === 404) return {};
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return plano((await r.json()).fields || {});
+    });
+    cacheCfg[nombre] = { t: Date.now(), p };
+    p.catch(() => { if (cacheCfg[nombre] && cacheCfg[nombre].p === p) delete cacheCfg[nombre]; });
+    return p;
   };
   const texto = (v, min, max) => typeof v === 'string' && v.length >= min && v.length <= max;
   const entero = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
@@ -191,7 +204,7 @@
 
   const actualizar = () => Promise.all([actualizarStock(), actualizarLocal(), actualizarCarta(), actualizarNuevos(), listaAvisos.actualizar(), listaOfertas.actualizar()]);
 
-  window.Z18Stock = { agotado, actualizar, pintar, modoLocal, carta: () => carta,
+  window.Z18Stock = { agotado, actualizar, pintar, modoLocal, carta: () => carta, config: leerConfig,
                      avisos: () => listaAvisos.lista().filter(a => !a.hasta || a.hasta > Date.now()),
                      ofertas: () => Object.fromEntries(listaOfertas.lista().filter(o => o.hasta > Date.now()).map(o => [o.nombre, { precio: o.precio, hasta: o.hasta }])),
                      nuevos: () => productos.map(p => ({ ...p, foto: fotos[p.id] ? fotos[p.id].foto : '' })) };
