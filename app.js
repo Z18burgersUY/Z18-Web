@@ -463,6 +463,50 @@ Object.keys(cart).forEach(n => { if (PRICE[n] === undefined || !(cart[n] > 0)) d
 const count = () => Object.values(cart).reduce((a, b) => a + b, 0);
 const total = () => Object.entries(cart).reduce((s, [n, q]) => s + PRICE[n] * q, 0);
 
+/* ── PAPAS DEL CARRITO · qué ofrece el cartel «¡Coronemos el pedido!» y cuándo puede existir la «Mejora de papas» ──────────────────────────────
+   papasDe(renglón) dice qué trae cada renglón del carrito:
+     'comunes'     → ya pidió papas fritas comunes: «Papas fritas», combos, milanesas al plato y menú de reclutas (o esas papas canjeadas con Puntos Z) → se pueden mejorar con cheddar y bacon (+$50)
+     'cheddar'     → ya son papas con cheddar y bacon (Papas con cheddar y bacon, Salchipapa Z18 y su combo) → no hay nada que ofrecer
+     'hamburguesa' → una hamburguesa de la sección «Hamburguesas» (Crispy BBQ incluida): NO cuenta como papas → es lo único que dispara «¿agregar papas fritas?»
+     null          → bebida, pizza, extra…: no se ofrece nada
+   La «Mejora de papas: cheddar y bacon» ($50 = lo que separa las papas fritas de las papas con cheddar y bacon) es un renglón que solo vale JUNTO a papas
+   comunes: ajustarMejora() la saca cuando no queda ninguna y no deja más mejoras que porciones de papas. */
+const UPSELL_A_NAME = 'Mejora de papas: cheddar y bacon';          // línea nueva, no es un producto real del menú
+const UPSELL_A_PRICE = 50;
+PRICE[UPSELL_A_NAME] = UPSELL_A_PRICE;
+const UPSELL_B_NAME = 'Papas fritas';                              // ya existe en MENU.minutas a $180
+const HAMBURGUESAS_CATS = ['burgers'];                             // hamburguesas sueltas (Crispy BBQ incluida): no cuentan como papas
+const PAPAS_COMUNES_CATS = ['combos', 'milas', 'kids'];            // categorías que traen papas fritas: combos, milanesas al plato y menú de reclutas
+const PAPAS_COMUNES_MINUTAS = ['Papas fritas'];                    // minutas que son papas fritas comunes
+const PAPAS_CON_CHEDDAR = ['Papas con cheddar y bacon', 'Salchipapa Z18', 'Combo Salchipapa Z18'];   // ya traen cheddar y bacon (la Salchipapa además lleva pancho y huevo)
+const REWARD_CON_CHEDDAR = new Set(RECOMPENSAS_Z.filter(r => r.papas && PAPAS_CON_CHEDDAR.includes(r.menu)).map(r => r.name));   // la recompensa «Papas Cheddar & Bacon»
+
+const papasDe = n => {
+  const base = n.replace(REWARD_SUFFIX, '');                        // un ítem canjeado cuenta como el producto real que es
+  if (REWARD_SUFFIX.test(n) && REWARD_PAPAS.has(base)) return REWARD_CON_CHEDDAR.has(base) ? 'cheddar' : 'comunes';   // papas canjeadas con Puntos Z (Papas Fritas / Cheddar & Bacon), con el costo que tuvieran
+  if (PAPAS_CON_CHEDDAR.includes(base)) return 'cheddar';
+  const cat = CATEGORY_OF[base];
+  if (PAPAS_COMUNES_CATS.includes(cat) || (cat === 'minutas' && PAPAS_COMUNES_MINUTAS.includes(base))) return 'comunes';
+  return HAMBURGUESAS_CATS.includes(cat) ? 'hamburguesa' : null;
+};
+// Qué hay en el carrito ahora: 'comunes' → papas para mejorar (oferta A) · 'cheddar' → todas las papas ya traen cheddar y bacon (sin oferta) ·
+// 'hamburguesa' → hay hamburguesa y ninguna papa (oferta B: agregar papas fritas) · 'ninguna' → ni papas ni hamburguesa (sin oferta)
+const papasEnCarrito = () => {
+  const tipos = Object.keys(cart).map(papasDe);
+  return tipos.includes('comunes') ? 'comunes' : tipos.includes('cheddar') ? 'cheddar' : tipos.includes('hamburguesa') ? 'hamburguesa' : 'ninguna';
+};
+const porcionesDePapas = () => Object.entries(cart).reduce((s, [n, q]) => s + (papasDe(n) === 'comunes' ? q : 0), 0);   // porciones de papas comunes: las únicas que se pueden mejorar
+// La mejora no puede quedar sola ni repetirse más que las papas: la saca (o la baja) y devuelve el aviso para la persona ('' si no cambió nada)
+const ajustarMejora = () => {
+  const q = cart[UPSELL_A_NAME];
+  if (!q) return '';
+  const tope = porcionesDePapas();
+  if (q <= tope) return '';
+  if (tope > 0) { cart[UPSELL_A_NAME] = tope; return 'La mejora de cheddar y bacon es una por porción de papas.'; }
+  delete cart[UPSELL_A_NAME];
+  return 'Sacamos la mejora de cheddar y bacon: tu pedido ya no tiene papas.';
+};
+
 // Mensaje automático con el resumen del pedido
 // ref (opcional): el código de 4 letras con el que el pedido quedó en la pantalla de cocina → «Pedido N° ABCD» al final del mensaje
 const orderText = ref => {
@@ -493,6 +537,7 @@ const line = ([n, q]) => `
   </div>`;
 
 const renderCart = () => {
+  const aviso = ajustarMejora();                      // la «Mejora de papas» solo existe junto a papas comunes (ver papasDe)
   const c = count();
   $('cartItems').innerHTML = c ? Object.entries(cart).map(line).join('')
     : `<div class="grid place-items-center gap-2 py-16 text-center text-muted">${ico('burger', 'text-4xl text-fire')}<p class="font-semibold">Tu carrito está vacío</p><p class="text-sm">Sumá productos desde el menú.</p></div>`;
@@ -508,6 +553,7 @@ const renderCart = () => {
   $('send').setAttribute('aria-disabled', String(!c));
   updateSend();
   try { localStorage.setItem('z18-cart', JSON.stringify(cart)); } catch (e) {}
+  if (aviso) toast(aviso, 3200);
 };
 
 const change = (n, d) => { cart[n] = (cart[n] || 0) + d; if (cart[n] < 1) delete cart[n]; renderCart(); };
@@ -1024,32 +1070,11 @@ const closeAuth = () => {
   lock(false); document.body.style.overflow = ''; $('accBtn').focus();
 };
 
-// ---- Upsell al finalizar el pedido: modal con 2 condiciones + límite de rechazos -----
-//   A · el carrito ya trae papas fritas comunes (las de hamburguesas, combos, milanesas al plato, menú de reclutas o «Papas fritas») → ofrece Cheddar y Bacon sobre esas papas por $50
-//   B · el carrito no trae papas (ej. solo una bebida) → primero ofrece una porción de «Papas fritas»; si la agrega, enseguida viene la A para esas papas
-//   Las papas que ya traen cheddar y bacon (Papas con cheddar y bacon, Salchipapa Z18 y su combo) no tienen nada que mejorar ni que agregar: no se ofrece nada
-const UPSELL_A_NAME = 'Mejora de papas: cheddar y bacon';          // línea nueva, no es un producto real del menú
-const UPSELL_A_PRICE = 50;
-PRICE[UPSELL_A_NAME] = UPSELL_A_PRICE;
-const UPSELL_B_NAME = 'Papas fritas';                              // ya existe en MENU.minutas a $180
-const PAPAS_COMUNES_CATS = ['burgers', 'combos', 'milas', 'kids']; // categorías que siempre incluyen papas fritas (hamburguesas —Crispy BBQ incluida—, combos, milanesas al plato y menú de reclutas)
-const PAPAS_COMUNES_MINUTAS = ['Papas fritas'];                    // minutas que son papas fritas comunes
-const PAPAS_CON_CHEDDAR = ['Papas con cheddar y bacon', 'Salchipapa Z18', 'Combo Salchipapa Z18'];   // ya traen cheddar y bacon (la Salchipapa además lleva pancho y huevo)
-const REWARD_CON_CHEDDAR = new Set(RECOMPENSAS_Z.filter(r => r.papas && PAPAS_CON_CHEDDAR.includes(r.menu)).map(r => r.name));   // la recompensa «Papas Cheddar & Bacon»
-
-// Qué papas trae un renglón del carrito: 'comunes' (papas fritas sin cheddar: se pueden mejorar), 'cheddar' (ya traen cheddar y bacon) o null (no trae papas)
-const papasDe = n => {
-  const base = n.replace(REWARD_SUFFIX, '');                        // un ítem canjeado cuenta como el producto real que es
-  if (REWARD_SUFFIX.test(n) && REWARD_PAPAS.has(base)) return REWARD_CON_CHEDDAR.has(base) ? 'cheddar' : 'comunes';   // papas canjeadas con Puntos Z (Papas Fritas / Cheddar & Bacon), con el costo que tuvieran
-  if (PAPAS_CON_CHEDDAR.includes(base)) return 'cheddar';
-  const cat = CATEGORY_OF[base];
-  return PAPAS_COMUNES_CATS.includes(cat) || (cat === 'minutas' && PAPAS_COMUNES_MINUTAS.includes(base)) ? 'comunes' : null;
-};
-// Qué papas hay en el carrito ahora: 'comunes' → Condición A · 'ninguna' → Condición B · 'cheddar' → todas ya traen cheddar y bacon (sin oferta)
-const papasEnCarrito = () => {
-  const tipos = Object.keys(cart).map(papasDe);
-  return tipos.includes('comunes') ? 'comunes' : tipos.includes('cheddar') ? 'cheddar' : 'ninguna';
-};
+// ---- Upsell al finalizar el pedido: modal con 2 ofertas + límite de rechazos -----
+//   A · el carrito ya trae papas fritas comunes («Papas fritas», combos, milanesas al plato o menú de reclutas) → ofrece Cheddar y Bacon sobre esas papas por $50
+//   B · el carrito trae una hamburguesa y ninguna papa → ofrece una porción de «Papas fritas»; si la agrega, enseguida viene la A para esas papas
+//   Sin hamburguesa ni papas (solo bebida, pizza, extras…) o con papas que ya traen cheddar y bacon, no se ofrece nada y el pedido sale directo a WhatsApp.
+//   Qué papas trae cada renglón (papasDe) y la regla de la «Mejora de papas» (ajustarMejora) están más arriba, junto al carrito.
 
 let rejectCountA = 0;       // veces que rechazó la oferta de $50 (cheddar y bacon sobre papas ya pedidas)
 let rejectCountB = 0;       // veces que rechazó la oferta de las papas fritas ($180)
@@ -1083,18 +1108,18 @@ const recordOrder = async snap => {
   loadProfile();
 };
 
-// Devuelve true si dejó el modal abierto con una oferta; false si no corresponde ninguna (bloqueada, ya la tiene o las papas ya traen cheddar y bacon)
+// Devuelve true si dejó el modal abierto con una oferta; false si no corresponde ninguna (bloqueada, ya la tiene, sin hamburguesa ni papas, o las papas ya traen cheddar y bacon)
 const openUpsell = () => {
   const papas = papasEnCarrito();
   if (papas === 'comunes') {
     if (rejectCountA >= 2 || cart[UPSELL_A_NAME] || sinStock(UPSELL_A_NAME)) return false;
     activeUpsell = 'A';
     $('upsellText').innerHTML = `¿Deseas agregar <b class="text-ink">Cheddar y Bacon</b> a tus papas por <b class="text-gold">${money(PRICE[UPSELL_A_NAME])}</b>?`;
-  } else if (papas === 'ninguna') {
+  } else if (papas === 'hamburguesa') {
     if (rejectCountB >= 2 || sinStock(UPSELL_B_NAME)) return false;
     activeUpsell = 'B';
     $('upsellText').innerHTML = `¿Deseas agregar una porción de <b class="text-ink">Papas fritas</b> por <b class="text-gold">${money(PRICE[UPSELL_B_NAME])}</b>?`;
-  } else return false;                                              // 'cheddar': todas las papas ya traen cheddar y bacon
+  } else return false;                                              // 'cheddar': todas las papas ya traen cheddar y bacon · 'ninguna': ni papas ni hamburguesa
   $('upsell').classList.remove('hidden'); $('upsellOverlay').classList.remove('hidden'); $('upsell').inert = false;
   lock(true); document.body.style.overflow = 'hidden'; $('upsellNo').focus();
   return true;
