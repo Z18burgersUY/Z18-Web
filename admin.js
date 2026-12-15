@@ -389,7 +389,7 @@ $('pestanas').addEventListener('click', e => { const b = e.target.closest('butto
 let ticTac = 0;
 const iniciarTablero = () => {
   pararTablero();
-  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta(); escucharNuevos(); escucharAvisos(); escucharEntrega(); escucharHorario();
+  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta(); escucharNuevos(); escucharAvisos(); escucharEntrega(); escucharHorario(); escucharEdiciones();
   const tic = () => { $('reloj').textContent = hhmm(Date.now()); actualizarEdades(); pintarLocal(); if (Date.now() - escuchaDesde > RENOVAR_ESCUCHA_MS) escuchar(); };
   tic(); ticTac = setInterval(tic, 15000);
   window.addEventListener('online', alVolverLaRed); window.addEventListener('offline', alPerderLaRed);
@@ -402,7 +402,7 @@ function pararTablero() {
   window.removeEventListener('online', alVolverLaRed); window.removeEventListener('offline', alPerderLaRed);
   pedidos.clear(); vistos.clear(); sinVer.clear(); enEspera.clear(); movidos.clear(); tarjetas.clear(); sembrado = false; reintentoN = 0;
   ESTADOS.forEach(k => $(COLUMNA[k]).replaceChildren());
-  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); pararResumen(); pararEntrega(); pararHorario(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
+  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); pararResumen(); pararEntrega(); pararHorario(); pararEdiciones(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
 }
 
 // ───────────────────────── 7) Códigos de Puntos Z ─────────────────────────
@@ -1265,6 +1265,10 @@ const AYUDA = [
     sirve: 'Sumás un producto a la carta (nombre, sección, precio, descripción y foto) sin esperar una actualización de la web.',
     pasos: ['Completá el nombre, elegí la sección y poné el precio.', 'Si querés, agregá una descripción y una foto (se recorta sola y se achica).', 'Tocá «Crear producto»: en aproximadamente 1 minuto aparece en la web.', 'En la lista de abajo podés editarlo, ocultarlo o borrarlo.'],
     ojo: 'El nombre no se puede cambiar después: para renombrar, borrá y creá de nuevo. Máximo 20 productos nuevos.' },
+  { modo: 'editar', icono: 'i-pencil', titulo: 'Editar', panel: 'panelEditar', breve: 'Cambiar el nombre visible, la descripción o la foto de un producto.',
+    sirve: 'Los productos que ya estaban en la carta se pueden retocar sin esperar una actualización de la web: otra foto, otra descripción, otro nombre en la tarjeta.',
+    pasos: ['Tocá «Editar» en el producto.', 'Cambiá el nombre, la descripción o elegí una foto nueva (se recorta y se achica sola). Lo que dejes vacío queda como siempre.', 'Tocá «Guardar cambios»: en aproximadamente 1 minuto lo ve la web.', '«Volver al original» borra todos los cambios de ese producto.'],
+    ojo: 'El nombre que usan el carrito, el stock y los pedidos no cambia: solo se ve distinto en la tarjeta del menú. Los productos de «Nuevos» se editan allá.' },
   { modo: 'avisos', icono: 'i-bell', titulo: 'Avisos', panel: 'panelAvisos', breve: 'Avisos para los clientes y ofertas con fecha de fin.',
     sirve: 'Un aviso sale en una franja arriba de la web y en la campanita (por ejemplo «hoy el delivery demora más»). Una oferta baja el precio de un producto y muestra el anterior tachado.',
     pasos: ['Aviso: escribí el título y, si querés, el texto y hasta cuándo dura. Tocá «Publicar aviso».', 'Oferta: elegí el producto, el precio en oferta y cuándo termina. Tocá «Activar oferta».', 'Para sacar algo antes de tiempo, tocá «Apagar» en la lista.'],
@@ -1315,6 +1319,99 @@ const armarAyuda = () => {
 };
 armarAyuda();
 $('modos').addEventListener('click', e => { const b = e.target.closest('button[data-modo="ayuda"]'); if (b) { try { localStorage.setItem('z18_ayuda_vista', '1'); } catch (x) {} b.classList.remove('sin-ver'); } });
+
+// ───────────────────────── Editar productos que ya existen (Actualización 9) ─────────────────────────
+// config/ediciones = { items: { 'Nombre original': { nombre, descripcion, foto: 'pXXXXXXXXXX', fotoV } } }; la foto va en fotos_productos/{foto}.
+const MAX_EDIC = 60;
+let edicion = {}, edicionBaja = null, edicionLista = false, edNombreSel = null, edFotoElegida = '', edFotoSeq = 0, guardandoEd = false;
+const refEdic = () => fb.doc(fb.db, 'config', 'ediciones');
+const errorEdic = e => (e && e.code === 'permission-denied'
+  ? 'Firebase no lo permitió. Falta publicar las reglas de «Editar» en Firebase → Firestore → Reglas.'
+  : 'No se pudo conectar. Revisá internet e intentá de nuevo.');
+const edTexto = (v, max) => String(v || '').replace(/[<>&"`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+const edVerFoto = d => { $('edVista').hidden = !d; if (d) $('edVista').src = d; else $('edVista').removeAttribute('src'); };
+const edPuedeGuardar = () => { $('edGuardar').disabled = !edicionLista || guardandoEd; };
+const edCerrar = () => { edNombreSel = null; edFotoElegida = ''; edFotoSeq++; guardandoEd = false; $('formEditar').reset(); edVerFoto(''); $('formEditar').hidden = true; $('edError').textContent = ''; };
+const pintarEdLista = () => {
+  $('edLista').replaceChildren(...CARTA_STOCK.filter(([g]) => g !== 'Extras').map(([grupo, nombres]) =>
+    el('section', { class: 'caja' }, el('h3', null, grupo), ...nombres.map(n => {
+      const x = edicion[n];
+      return el('div', { class: 'pr-item', dataset: { edit: n } },
+        el('span', null, n, x ? el('span', { class: 'etiqueta-ed' }, 'Editado') : null, x && x.nombre ? el('small', { class: 'suave' }, `Se ve como: ${x.nombre}`) : null),
+        el('div', { class: 'pr-acciones' }, el('button', { type: 'button', class: 'btn chico', disabled: !edicionLista, onclick: () => edAbrir(n) }, 'Editar')));
+    }))));
+};
+function edAbrir(n) {
+  const x = edicion[n] || {};
+  edNombreSel = n; edFotoElegida = ''; edFotoSeq++; guardandoEd = false;
+  $('edProducto').textContent = n; $('edNombre').value = x.nombre || ''; $('edDescripcion').value = x.descripcion || ''; $('edFoto').value = '';
+  edVerFoto(''); $('edQuitar').checked = false; $('edQuitarEt').hidden = !x.foto; $('edError').textContent = '';
+  $('formEditar').hidden = false; edPuedeGuardar(); $('formEditar').scrollIntoView({ block: 'start' });
+}
+$('edCancelar').addEventListener('click', edCerrar);
+$('edFoto').addEventListener('change', async () => {
+  const mia = ++edFotoSeq, archivo = $('edFoto').files[0];
+  edFotoElegida = ''; edVerFoto(''); $('edError').textContent = '';
+  if (!archivo) return;
+  guardandoEd = true; edPuedeGuardar();
+  try {
+    const datos = await prepararFoto(archivo);
+    if (mia === edFotoSeq) { edFotoElegida = datos; edVerFoto(datos); $('edQuitar').checked = false; }
+  } catch (e) {
+    console.error('[Z18 editar] Foto:', e);
+    if (mia === edFotoSeq) { $('edFoto').value = ''; $('edError').textContent = 'No se pudo usar esa foto. Probá con otra (JPG o PNG).'; }
+  } finally { if (mia === edFotoSeq) { guardandoEd = false; edPuedeGuardar(); } }
+});
+const edBorrarFoto = id => { if (id) Promise.resolve().then(() => fb.deleteDoc(refFoto(id))).catch(() => {}); };   // si no se puede borrar, queda sin usar y no molesta
+$('formEditar').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!usuario || !edicionLista || guardandoEd || !edNombreSel) return;
+  const n = edNombreSel, antes = edicion[n] || {}, nombre = edTexto($('edNombre').value, 60), descripcion = edTexto($('edDescripcion').value, 200), quitar = $('edQuitar').checked && !edFotoElegida;
+  if (nombre && !NOMBRE_OK.test(nombre)) { $('edError').textContent = 'El nombre tiene símbolos que no se pueden usar. Usá letras, números y signos comunes (2 a 60 caracteres).'; return; }
+  const tieneFoto = (edFotoElegida || antes.foto) && !quitar;
+  if (!nombre && !descripcion && !tieneFoto) { $('edError').textContent = 'No cambiaste nada. Para dejarlo como siempre usá «Volver al original».'; return; }
+  if (!antes.nombre && !antes.descripcion && !antes.foto && Object.keys(edicion).length >= MAX_EDIC) { $('edError').textContent = `Llegaste al máximo de ${MAX_EDIC} productos editados.`; return; }
+  guardandoEd = true; edPuedeGuardar(); $('edGuardar').textContent = 'Guardando…'; $('edError').textContent = '';
+  try {
+    const campos = { nombre: nombre || fb.deleteField(), descripcion: descripcion || fb.deleteField() };
+    let fotoId = quitar ? '' : (antes.foto || '');
+    if (edFotoElegida) {
+      fotoId = antes.foto || idDe('p');
+      await conTiempo(fb.setDoc(refFoto(fotoId), { foto: edFotoElegida, ...firma() }));
+      campos.foto = fotoId; campos.fotoV = Date.now();
+    } else if (quitar) { campos.foto = fb.deleteField(); campos.fotoV = fb.deleteField(); }
+    await conTiempo(fb.setDoc(refEdic(), { items: { [n]: campos }, ...firma() }, { merge: true }));
+    if (quitar) edBorrarFoto(antes.foto);
+    avisar('Cambios guardados'); edCerrar();
+  } catch (err) {
+    console.error('[Z18 editar]', err);
+    $('edError').textContent = err && err.code === 'timeout' ? 'Firebase no respondió. Revisá si se guardó antes de repetirlo.' : errorEdic(err);
+  } finally { guardandoEd = false; $('edGuardar').textContent = 'Guardar cambios'; edPuedeGuardar(); }
+});
+$('edOriginal').addEventListener('click', async () => {
+  if (!usuario || !edicionLista || guardandoEd || !edNombreSel) return;
+  const n = edNombreSel;
+  if (!window.confirm(`¿Volver «${n}» a como estaba originalmente?`)) return;
+  guardandoEd = true; edPuedeGuardar();
+  try {
+    await conTiempo(fb.setDoc(refEdic(), { items: { [n]: fb.deleteField() }, ...firma() }, { merge: true }));
+    edBorrarFoto((edicion[n] || {}).foto); avisar('Volvió al original'); edCerrar();
+  } catch (err) { console.error('[Z18 editar]', err); $('edError').textContent = errorEdic(err); }
+  finally { guardandoEd = false; edPuedeGuardar(); }
+});
+function escucharEdiciones() {
+  pararEdiciones();
+  $('edEstado').textContent = 'Cargando…';
+  edicionBaja = fb.onSnapshot(refEdic(), { includeMetadataChanges: true }, snap => {
+    edicion = snap.exists() ? (snap.data().items || {}) : {};
+    edicionLista = true; pintarEdLista(); edPuedeGuardar();
+    $('edEstado').textContent = snap.metadata.hasPendingWrites ? 'Guardando… (todavía no llegó a la web)' : snap.metadata.fromCache ? 'Sin conexión: puede no estar al día.' : '';
+  }, e => { console.error('[Z18 editar]', e); $('edEstado').textContent = errorEdic(e); });
+}
+function pararEdiciones() {
+  if (edicionBaja) { edicionBaja(); edicionBaja = null; }
+  edicion = {}; edicionLista = false; edCerrar(); $('edEstado').textContent = ''; pintarEdLista();
+}
 
 // ───────────────────────── Horarios del local (Actualización 8) ─────────────────────────
 // config/horario = { lun…dom: '20:00-23:00' (hasta 2 turnos separados por coma; '' = cerrado), excepciones: { id: { fecha:'AAAA-MM-DD', turnos, nota, creado } } }

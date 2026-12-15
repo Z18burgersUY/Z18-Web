@@ -170,6 +170,45 @@
     })
     .catch(e => console.warn('[Z18 horario] No se pudo leer:', e.message))        // si falla se conserva lo último que se sabía
     .finally(() => { pidiendoHorario = null; }));
+  // ── Actualización 9: cambios a productos que ya existían (config/ediciones = { items: { 'Nombre original': { nombre, descripcion, foto: id, fotoV } } }) ──
+  const URL_EDIC = URL_STOCK.replace('/config/stock?', '/config/ediciones?'), CLAVE_EDIC = 'z18_ediciones';
+  const limpiosEdic = l => (Array.isArray(l) ? l : []).filter(x => x && typeof x.clave === 'string' && x.clave.length > 0 && x.clave.length <= 80
+    && typeof x.nombre === 'string' && x.nombre.length <= 60 && typeof x.descripcion === 'string' && x.descripcion.length <= 200
+    && (x.foto === '' || /^p[a-z0-9]{10}$/.test(x.foto)) && (x.nombre || x.descripcion || x.foto));
+  let ediciones = [], pidiendoEdic = null;
+  try { ediciones = limpiosEdic(JSON.parse(localStorage.getItem(CLAVE_EDIC))); ediciones.forEach(x => x.foto && leerFoto(x.foto)); } catch (e) {}
+  const avisarEdic = () => document.dispatchEvent(new CustomEvent('z18:ediciones'));
+  const pedirFotoEdic = async x => {
+    const r = await fetch(urlFotoNueva(x.foto), { cache: 'no-store' });
+    if (!r.ok) throw new Error('foto: HTTP ' + r.status);
+    const foto = (((await r.json()).fields || {}).foto || {}).stringValue || '';
+    if (!FOTO_VALIDA.test(foto)) return;
+    fotos[x.foto] = { v: x.fotoV, foto };
+    try { localStorage.setItem(CLAVE_FOTO + x.foto, JSON.stringify(fotos[x.foto])); } catch (e) {}
+    avisarEdic();
+  };
+  const actualizarEdic = () => pidiendoEdic || (pidiendoEdic = fetch(URL_EDIC, { cache: 'no-store' })
+    .then(async r => {
+      let lista = [];
+      if (r.status !== 404) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const mapa = ((((await r.json()).fields || {}).items || {}).mapValue || {}).fields || {};
+        lista = Object.entries(mapa).map(([clave, v]) => {
+          const f = (v.mapValue || {}).fields || {}, t = k => (f[k] || {}).stringValue || '';
+          return { clave, nombre: t('nombre'), descripcion: t('descripcion'), foto: t('foto'), fotoV: Number((f.fotoV || {}).integerValue) || 0 };
+        });
+      }
+      lista = limpiosEdic(lista).sort((a, b) => (a.clave < b.clave ? -1 : 1));
+      if (JSON.stringify(lista) !== JSON.stringify(ediciones)) {
+        ediciones.filter(x => x.foto && !lista.some(y => y.foto === x.foto)).forEach(x => { delete fotos[x.foto]; try { localStorage.removeItem(CLAVE_FOTO + x.foto); } catch (e) {} });
+        ediciones = lista;
+        try { localStorage.setItem(CLAVE_EDIC, JSON.stringify(lista)); } catch (e) {}
+        avisarEdic();
+      }
+      await Promise.all(ediciones.filter(x => x.foto && x.fotoV && (!fotos[x.foto] || fotos[x.foto].v !== x.fotoV)).map(pedirFotoEdic));
+    })
+    .catch(e => console.warn('[Z18 ediciones] No se pudieron leer:', e.message))
+    .finally(() => { pidiendoEdic = null; }));
   const stylePromo = document.createElement('style');
   stylePromo.textContent = '.z18-franja{position:relative;background:#ffb700;color:#1a1200;padding:.55rem 2.6rem .55rem 1rem;text-align:center;font-size:.9rem;line-height:1.35}.z18-franja p{margin:0}.z18-franja button{position:absolute;right:.4rem;top:50%;transform:translateY(-50%);min-width:2.25rem;min-height:2.25rem;border:0;background:transparent;color:inherit;font-size:1.5rem;line-height:1;cursor:pointer}.z18-antes{text-decoration:line-through;opacity:.65;font-size:.72em;margin-right:.4em;font-weight:500}';
   document.head.appendChild(stylePromo);
@@ -232,9 +271,10 @@
     .catch(e => console.warn('[Z18 stock] No se pudo leer el stock:', e.message))
     .finally(() => { pidiendo = null; }));
 
-  const actualizar = () => Promise.all([actualizarStock(), actualizarLocal(), actualizarCarta(), actualizarNuevos(), listaAvisos.actualizar(), listaOfertas.actualizar(), actualizarHorario()]);
+  const actualizar = () => Promise.all([actualizarStock(), actualizarLocal(), actualizarCarta(), actualizarNuevos(), listaAvisos.actualizar(), listaOfertas.actualizar(), actualizarHorario(), actualizarEdic()]);
 
   window.Z18Stock = { agotado, actualizar, pintar, modoLocal, carta: () => carta, config: leerConfig, horario: () => horario,
+                     ediciones: () => ediciones.map(x => ({ ...x, foto: x.foto && fotos[x.foto] ? fotos[x.foto].foto : '' })),
                      avisos: () => listaAvisos.lista().filter(a => !a.hasta || a.hasta > Date.now()),
                      ofertas: () => Object.fromEntries(listaOfertas.lista().filter(o => o.hasta > Date.now()).map(o => [o.nombre, { precio: o.precio, hasta: o.hasta }])),
                      nuevos: () => productos.map(p => ({ ...p, foto: fotos[p.id] ? fotos[p.id].foto : '' })) };

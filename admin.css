@@ -286,6 +286,12 @@ body { background: radial-gradient(60rem 26rem at 10% -10%, rgba(255, 90, 20, .1
 #vTablero:not([data-modo="ayuda"]) #panelAyuda { display: none; }
 #vTablero[data-modo="horarios"] #pestanas, #vTablero[data-modo="horarios"] #tablero, #vTablero[data-modo="horarios"] #cancelados { display: none !important; }
 #vTablero:not([data-modo="horarios"]) #panelHorarios { display: none; }
+#vTablero[data-modo="editar"] #pestanas, #vTablero[data-modo="editar"] #tablero, #vTablero[data-modo="editar"] #cancelados { display: none !important; }
+#vTablero:not([data-modo="editar"]) #panelEditar { display: none; }
+.nuevos textarea { width: 100%; box-sizing: border-box; }
+.ed-quitar { display: flex; align-items: center; gap: .5rem; margin-top: .4rem; }
+.ed-quitar[hidden] { display: none; }
+.pr-item .etiqueta-ed { display: inline-block; margin-left: .4rem; padding: 0 .45rem; font-size: .72rem; border-radius: 999px; background: var(--naranja); color: #161820; }
 .nuevos input[type="time"], .nuevos input[type="date"] { width: 100%; min-width: 0; min-height: 2.75rem; padding: .5rem .7rem; font: inherit; color: var(--texto); background: #0e1115; border: 1px solid var(--borde2); border-radius: 10px; }
 .ho-dias { display: grid; gap: .6rem; }
 .ho-dia { display: grid; gap: .5rem; padding: .6rem .75rem; background: var(--panel2); border: 1px solid var(--borde); border-radius: 12px; }

@@ -2549,3 +2549,37 @@ const aplicarHorario = () => {
 };
 document.addEventListener('z18:horario', aplicarHorario);
 aplicarHorario();
+
+
+/* ═══ Nombre, descripción y foto de productos que ya existían, cambiados desde el panel (Actualización 9) ═══
+   El nombre «de verdad» (el que usan el carrito, el stock y los pedidos) NO cambia: el cambio es solo lo que se ve en la tarjeta. */
+const ponerEdiciones = () => {
+  const porNombre = new Map(((window.Z18Stock && window.Z18Stock.ediciones()) || []).map(x => [x.clave, x]));
+  document.querySelectorAll('[data-add]').forEach(b => {
+    const caja = b.closest('.menu-card');
+    if (!caja || caja.dataset.nuevo) return;      // los productos nuevos se editan en su pestaña
+    const n = decodeURIComponent(b.dataset.add), x = porNombre.get(n), h = caja.querySelector('h3'), pie = caja.querySelector('.p-5');
+    if (!h || !pie) return;
+    if (h.dataset.orig === undefined) h.dataset.orig = h.textContent;
+    h.textContent = x && x.nombre ? x.nombre : h.dataset.orig;
+    let p = pie.querySelector('p');
+    if (!p && x && x.descripcion) { p = document.createElement('p'); p.className = 'text-sm leading-relaxed text-muted'; p.dataset.creada = '1'; h.parentElement.after(p); }
+    if (p) {
+      if (p.dataset.orig === undefined) p.dataset.orig = p.textContent;
+      p.textContent = x && x.descripcion ? x.descripcion : p.dataset.orig;
+      if (!p.textContent) p.remove();
+    }
+    const marco = caja.querySelector('.photo');
+    if (marco) {
+      let im = marco.querySelector('img');
+      if (x && x.foto) {
+        if (!im) { im = document.createElement('img'); im.alt = h.textContent; im.decoding = 'async'; marco.prepend(im); im.dataset.creada = '1'; }
+        else if (im.dataset.orig === undefined) im.dataset.orig = im.getAttribute('src') || '';
+        im.src = x.foto; im.alt = h.textContent;
+      } else if (im && im.dataset.orig !== undefined) { im.src = im.dataset.orig; im.alt = h.textContent; }
+      else if (im && im.dataset.creada) im.remove();
+    }
+  });
+};
+document.addEventListener('z18:ediciones', ponerEdiciones);
+ponerEdiciones();
