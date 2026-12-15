@@ -277,8 +277,29 @@
       <div id="rsNumeros" class="rs-nums"></div>
       <p class="suave chico">Cuenta los pedidos enviados desde la web, incluso los que todavía no se entregaron. No cuenta los cancelados ni lo vendido en el local sin pasar por la web.</p>
     </div>
-    <div class="caja"><h3>Más pedidos</h3><div id="rsProductos" class="rs-lista"></div></div>
+    <div class="caja">
+      <h3>Más pedidos</h3>
+      <div id="rsOrden" class="rs-periodos" role="group" aria-label="Ordenar por">
+        <button type="button" class="btn chico" data-ord="cant" aria-pressed="true">Por cantidad</button>
+        <button type="button" class="btn chico" data-ord="plata" aria-pressed="false">Por plata</button>
+      </div>
+      <div id="rsProductos" class="rs-lista"></div>
+      <p id="rsNotaProd" class="suave chico"></p>
+    </div>
     <div class="caja"><h3 id="rsGraficoTitulo">Ventas</h3><div id="rsGrafico" class="rs-lista"></div></div>
+    <div class="caja">
+      <h3>Cierre y descargas</h3>
+      <p class="suave chico">Del período que estás viendo arriba. Para cerrar el día elegí «Hoy» (o «Ayer»), y mirá el texto de abajo.</p>
+      <label for="rsCierreTxt">Cierre listo para copiar</label>
+      <textarea id="rsCierreTxt" rows="12" readonly></textarea>
+      <div class="rs-periodos">
+        <button type="button" id="rsCopiar" class="btn chico" disabled>Copiar</button>
+        <a id="rsWhatsApp" class="btn chico" href="#" target="_blank" rel="noopener" aria-disabled="true">Enviar por WhatsApp</a>
+        <button type="button" id="rsCsvPedidos" class="btn chico" disabled>Descargar pedidos (CSV)</button>
+        <button type="button" id="rsCsvProductos" class="btn chico" disabled>Descargar productos (CSV)</button>
+      </div>
+      <p id="rsAvisoCierre" class="suave chico" role="status"></p>
+    </div>
   </section>
 
   <!-- ═══ Avisos y ofertas (Actualización 4) ═══ -->

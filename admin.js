@@ -1114,15 +1114,89 @@ const PERIODOS_RS = {
 let rsPeriodo = 'hoy', rsSeq = 0;
 const DIAS_CORTO = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const fila_rs = (titulo, detalle, pct) => el('div', { class: 'rs-fila' }, el('div', null, el('span', null, titulo), el('small', null, detalle)), el('div', { class: 'rs-barra' }, el('i', { style: `width:${Math.max(0, Math.min(100, pct))}%` })));
+// ── Actualización 10: plata por producto, cierre y descargas ──
+// Los pedidos guardan «2 x Smash» sin precio: la plata por producto es un cálculo con los precios de hoy (carta + productos nuevos). Lo que no se reconoce no suma.
+let rsUltima = null, rsOrden = 'cant';
+const precioProducto = n => {
+  const p = (carta.precios && carta.precios[n]) || PRECIO_ORIGINAL[n];
+  if (Number.isFinite(p) && p > 0) return p;
+  const x = Object.values(nuevos || {}).find(v => v && v.nombre === n);
+  return x && Number.isFinite(x.precio) && x.precio > 0 ? x.precio : null;
+};
+const estadisticaProductos = validos => {
+  const prod = new Map();
+  validos.forEach(o => o.items.forEach(t => {
+    const m = /^(\d{1,3}) x (.+)$/.exec(t), n = m ? m[2] : t, q = m ? Number(m[1]) : 1, pr = precioProducto(n), c = prod.get(n) || { q: 0, v: 0, sinPrecio: pr === null };
+    c.q += q; if (pr !== null) c.v += q * pr; prod.set(n, c);
+  }));
+  return prod;
+};
+const topProductos = (prod, orden) => [...prod].sort((a, b) => (orden === 'plata' ? (b[1].v - a[1].v) || (b[1].q - a[1].q) : (b[1].q - a[1].q)) || (a[0] < b[0] ? -1 : 1));
+const pintarTopProductos = () => {
+  if (!rsUltima) return;
+  const top = topProductos(rsUltima.prod, rsOrden).slice(0, 10), ref = rsOrden === 'plata' ? Math.max(1, ...top.map(([, c]) => c.v)) : Math.max(1, ...top.map(([, c]) => c.q));
+  $('rsProductos').replaceChildren(...(top.length ? top.map(([n, c]) => fila_rs(n, `${c.q} u.${c.sinPrecio && !c.v ? '' : ` · ≈ ${dinero(c.v)}`}`, (rsOrden === 'plata' ? c.v : c.q) / ref * 100)) : [el('p', { class: 'suave chico' }, 'Todavía no hay pedidos en este período.')]));
+  const est = [...rsUltima.prod.values()].reduce((s, c) => s + c.v, 0);
+  $('rsNotaProd').textContent = top.length ? `La plata por producto es aproximada (precios de hoy): suma ≈ ${dinero(est)} de ${dinero(rsUltima.ventas)} vendidos. La diferencia puede ser envío, ofertas, canjes o cambios de precio.` : '';
+  document.querySelectorAll('#rsOrden [data-ord]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ord === rsOrden)));
+};
+$('rsOrden').addEventListener('click', e => { const b = e.target.closest('button[data-ord]'); if (b) { rsOrden = b.dataset.ord; pintarTopProductos(); } });
+const fechaUY = ms => { const d = new Date(ms - UY_MS), p = n => String(n).padStart(2, '0'); return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`; };
+const horaUY = ms => { const d = new Date(ms - UY_MS), p = n => String(n).padStart(2, '0'); return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; };
+const celdaCsv = v => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[;"\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+const filaCsv = a => a.map(celdaCsv).join(';');
+const nombreArchivo = base => `z18-${base}-${PERIODOS_RS[rsPeriodo][0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${fechaUY(Date.now()).replace(/\//g, '-')}.csv`;
+const descargarCsv = (nombre, filas) => {
+  const url = URL.createObjectURL(new Blob(['﻿' + filas.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }));   // BOM: Excel respeta tildes; «;» como separador (Excel en español)
+  const a = el('a', { href: url, download: nombre }); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+};
+const textoCierre = () => {
+  const r = rsUltima, v = r.validos;
+  const [desde, hasta] = PERIODOS_RS[rsPeriodo][1](inicioDiaUY(Date.now())), unDia = rsPeriodo === 'hoy' || rsPeriodo === 'ayer';
+  const rango = unDia ? fechaUY(desde) : `${fechaUY(desde)} al ${fechaUY(hasta - 1)}`;
+  const sin = v.filter(o => ['pendiente', 'preparando', 'listo'].includes(o.estado)).length;
+  const lineas = [`Cierre Z18 · ${PERIODOS_RS[rsPeriodo][0]} (${rango})`, `Ventas: ${dinero(r.ventas)}`, `Pedidos: ${v.length} (entregados ${r.entregados}, cancelados ${r.cancelados})`,
+    `Pedido promedio: ${dinero(v.length ? Math.round(r.ventas / v.length) : 0)}`, `Delivery: ${v.filter(o => o.tipo === 'delivery').length} · Retiro: ${v.filter(o => o.tipo === 'retiro').length}`];
+  if (sin) lineas.push(`⚠️ Todavía sin entregar: ${sin}`);
+  const top = topProductos(r.prod, 'cant').slice(0, 5);
+  if (top.length) { lineas.push('Más pedidos:'); top.forEach(([n, c]) => lineas.push(`- ${n}: ${c.q} u.`)); }
+  return lineas.join('\n');
+};
+const pintarCierre = () => {
+  const ok = !!rsUltima;
+  $('rsCierreTxt').value = ok ? textoCierre() : '';
+  ['rsCopiar', 'rsCsvPedidos', 'rsCsvProductos'].forEach(id => { $(id).disabled = !ok; });
+  $('rsWhatsApp').setAttribute('aria-disabled', String(!ok)); $('rsWhatsApp').href = ok ? 'https://wa.me/?text=' + encodeURIComponent($('rsCierreTxt').value) : '#';
+  $('rsAvisoCierre').textContent = '';
+};
+$('rsCopiar').addEventListener('click', async () => {
+  const t = $('rsCierreTxt');
+  try { await navigator.clipboard.writeText(t.value); $('rsAvisoCierre').textContent = 'Copiado.'; }
+  catch (e) { t.select(); $('rsAvisoCierre').textContent = document.execCommand && document.execCommand('copy') ? 'Copiado.' : 'No se pudo copiar: tocá el texto y copialo a mano.'; }
+});
+$('rsCsvPedidos').addEventListener('click', () => {
+  if (!rsUltima) return;
+  const filas = [filaCsv(['Fecha', 'Hora', 'Pedido', 'Estado', 'Tipo', 'Total', 'Productos'])];
+  [...rsUltima.lista].sort((a, b) => a.creado - b.creado).forEach(o => filas.push(filaCsv([fechaUY(o.creado), horaUY(o.creado), o.ref, o.estado, o.tipo, o.total, o.items.join(' | ')])));
+  descargarCsv(nombreArchivo('pedidos'), filas);
+  $('rsAvisoCierre').textContent = 'Incluye los cancelados (columna Estado). No lleva nombres, teléfonos ni direcciones.';
+});
+$('rsCsvProductos').addEventListener('click', () => {
+  if (!rsUltima) return;
+  const filas = [filaCsv(['Producto', 'Unidades', 'Importe aproximado'])];
+  topProductos(rsUltima.prod, 'cant').forEach(([n, c]) => filas.push(filaCsv([n, c.q, c.sinPrecio && !c.v ? '' : c.v])));
+  descargarCsv(nombreArchivo('productos'), filas);
+  $('rsAvisoCierre').textContent = 'Sin cancelados. El importe es aproximado (precios de hoy).';
+});
 const pintarResumen = (lista, parcial) => {
   const validos = lista.filter(o => o.estado !== 'cancelado'), cancelados = lista.length - validos.length;
   const ventas = validos.reduce((s, o) => s + o.total, 0), entregados = validos.filter(o => o.estado === 'entregado').length;
   $('rsNumeros').replaceChildren(...[[dinero(ventas), 'Ventas'], [String(validos.length), 'Pedidos'], [dinero(validos.length ? Math.round(ventas / validos.length) : 0), 'Pedido promedio'], [String(entregados), 'Entregados'], [String(cancelados), 'Cancelados']]
     .map(([v, t]) => el('div', { class: 'rs-num' }, el('b', null, v), el('span', null, t))));
-  const prod = new Map();
-  validos.forEach(o => o.items.forEach(t => { const m = /^(\d{1,3}) x (.+)$/.exec(t), n = m ? m[2] : t; prod.set(n, (prod.get(n) || 0) + (m ? Number(m[1]) : 1)); }));
-  const top = [...prod].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 10);
-  $('rsProductos').replaceChildren(...(top.length ? top.map(([n, q]) => fila_rs(n, `${q} u.`, q / top[0][1] * 100)) : [el('p', { class: 'suave chico' }, 'Todavía no hay pedidos en este período.')]));
+  const prod = estadisticaProductos(validos);
+  rsUltima = { lista, validos, ventas, entregados, cancelados, prod };
+  pintarTopProductos();
   const porHora = rsPeriodo === 'hoy' || rsPeriodo === 'ayer', cub = new Map();
   if (!porHora) { const [d, h] = PERIODOS_RS[rsPeriodo][1](inicioDiaUY(Date.now())); for (let t = d; t < h; t += DIA_RS) cub.set(t, { n: 0, v: 0 }); }
   validos.forEach(o => { const k = porHora ? new Date(o.creado - UY_MS).getUTCHours() : inicioDiaUY(o.creado), c = cub.get(k) || { n: 0, v: 0 }; c.n++; c.v += o.total; cub.set(k, c); });
@@ -1132,9 +1206,10 @@ const pintarResumen = (lista, parcial) => {
     const f = porHora ? `${String(k).padStart(2, '0')} h` : (d => `${DIAS_CORTO[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`)(new Date(k - UY_MS));
     return fila_rs(f, `${c.n} ped. · ${dinero(c.v)}`, c.v / max * 100);
   }) : [el('p', { class: 'suave chico' }, 'Todavía no hay pedidos en este período.')]));
+  pintarCierre();
   $('rsEstado').textContent = `${PERIODOS_RS[rsPeriodo][0]} · actualizado ${hhmm(Date.now())}` + (parcial ? ` · Hay ${MAX_RESUMEN} pedidos o más: el resumen puede estar incompleto.` : '');
 };
-const limpiarResumen = texto => { $('rsNumeros').replaceChildren(); $('rsProductos').replaceChildren(); $('rsGrafico').replaceChildren(); $('rsEstado').textContent = texto || ''; };
+const limpiarResumen = texto => { rsUltima = null; pintarCierre(); $('rsNotaProd').textContent = ''; $('rsNumeros').replaceChildren(); $('rsProductos').replaceChildren(); $('rsGrafico').replaceChildren(); $('rsEstado').textContent = texto || ''; };
 async function cargarResumen() {
   if (!usuario) return;
   const mia = ++rsSeq, [desde, hasta] = PERIODOS_RS[rsPeriodo][1](inicioDiaUY(Date.now()));
@@ -1149,7 +1224,7 @@ async function cargarResumen() {
     limpiarResumen(e && e.code === 'permission-denied' ? 'Firebase no dejó leer los pedidos.' : 'No se pudo cargar. Revisá internet y tocá Actualizar.');
   } finally { if (mia === rsSeq) $('rsActualizar').disabled = false; }
 }
-function pararResumen() { rsSeq++; rsPeriodo = 'hoy'; limpiarResumen(''); document.querySelectorAll('#rsPeriodos [data-per]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.per === 'hoy'))); $('rsActualizar').disabled = false; }
+function pararResumen() { rsSeq++; rsPeriodo = 'hoy'; rsOrden = 'cant'; document.querySelectorAll('#rsOrden [data-ord]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ord === 'cant'))); limpiarResumen(''); document.querySelectorAll('#rsPeriodos [data-per]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.per === 'hoy'))); $('rsActualizar').disabled = false; }
 $('rsPeriodos').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.per) { rsPeriodo = b.dataset.per; document.querySelectorAll('#rsPeriodos [data-per]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }
@@ -1274,9 +1349,9 @@ const AYUDA = [
     pasos: ['Aviso: escribí el título y, si querés, el texto y hasta cuándo dura. Tocá «Publicar aviso».', 'Oferta: elegí el producto, el precio en oferta y cuándo termina. Tocá «Activar oferta».', 'Para sacar algo antes de tiempo, tocá «Apagar» en la lista.'],
     ojo: 'Lo vencido se apaga solo. La oferta tiene que ser menor al precio actual y un producto puede tener una sola oferta a la vez.' },
   { modo: 'resumen', icono: 'i-motorcycle', titulo: 'Resumen', panel: 'panelResumen', breve: 'Ver cuánto se vendió.',
-    sirve: 'Te muestra ventas, cantidad de pedidos, pedido promedio, lo más pedido y las ventas por hora o por día.',
-    pasos: ['Elegí el período: Hoy, Ayer, 7 días o 30 días.', 'Mirá los números de arriba y las listas de abajo.', 'Tocá «Actualizar» para traer los pedidos más nuevos.'],
-    ojo: 'Cuenta los pedidos hechos desde la web, incluso los que todavía no se entregaron, y no cuenta los cancelados. No incluye lo vendido en el local sin pasar por la web.' },
+    sirve: 'Te muestra ventas, cantidad de pedidos, pedido promedio, lo más pedido (por cantidad o por plata) y las ventas por hora o por día. Al final arma el cierre del día y deja bajar los datos para Excel.',
+    pasos: ['Elegí el período: Hoy, Ayer, 7 días o 30 días.', 'Mirá los números de arriba y las listas de abajo.', 'Para cerrar el día: elegí «Hoy», mirá el texto de «Cierre y descargas» y tocá «Copiar» o «Enviar por WhatsApp».', 'Los botones CSV bajan un archivo que se abre en Excel.', 'Tocá «Actualizar» para traer los pedidos más nuevos.'],
+    ojo: 'La plata por producto es aproximada (usa los precios de hoy). Cuenta los pedidos hechos desde la web, incluso los que todavía no se entregaron, y no cuenta los cancelados. No incluye lo vendido en el local sin pasar por la web.' },
   { modo: 'entrega', icono: 'i-location-dot', titulo: 'Entrega', panel: 'panelEntrega', breve: 'Tiempo estimado de entrega en la web.',
     sirve: 'Cuando el cliente escribe su dirección, la web calcula cuánto tarda el viaje y le suma la demora de la cocina para decirle un tiempo aproximado.',
     pasos: ['Elegí con qué se calcula (OpenRouteService es gratis) y pegá tu clave.', 'Poné la latitud y longitud del local y los minutos de cocina.', 'Tildá «Mostrar el tiempo estimado en la web» y tocá «Guardar».'],
