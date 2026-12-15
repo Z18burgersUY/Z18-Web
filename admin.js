@@ -110,14 +110,14 @@ const errorLogin = e => {
 };
 
 // ───────────────────────── 4) Sesión del personal ─────────────────────────
-let usuario = null, sesionSeq = 0, turnoActivo = false;
+let usuario = null, sesionSeq = 0, turnoActivo = false, esDueno = false;
 const alCambiarSesion = async u => {
   const mia = ++sesionSeq;                           // si la sesión cambia mientras se verifica el permiso, la respuesta vieja se descarta
-  pararTablero(); usuario = null; turnoActivo = false; pedirSonido(false);
+  pararTablero(); usuario = null; esDueno = false; turnoActivo = false; pedirSonido(false);
   if (!u) return mostrar('vLogin');
   $('cargandoTexto').textContent = 'Verificando tu cuenta…'; mostrar('vCargando');
-  let personal = false;
-  try { personal = (await fb.getDoc(fb.doc(fb.db, 'staff', u.uid))).exists(); }
+  let personal = false, dueno = false;
+  try { const sp = await fb.getDoc(fb.doc(fb.db, 'staff', u.uid)); personal = sp.exists(); dueno = personal && ((sp.data() || {}).rol === 'dueno'); }
   catch (e) {
     if (mia !== sesionSeq) return;
     console.error('[Z18 cocina] No se pudo verificar el permiso:', e);
@@ -125,11 +125,12 @@ const alCambiarSesion = async u => {
   }
   if (mia !== sesionSeq) return;
   if (!personal) return sinPermiso(u, '');
-  usuario = u;
+  usuario = u; esDueno = dueno;
   mostrar('vTablero'); iniciarTablero();
   if (sonidoListo()) entrarAlTurno(); else pedirSonido(true);      // el sonido tiene que activarse con un toque (obligatorio al entrar al turno)
 };
-const sinPermiso = (u, mensaje) => { $('spUid').textContent = u.uid; $('spError').textContent = mensaje; mostrar('vSinPermiso'); };
+let cuentaSinPermiso = null;
+const sinPermiso = (u, mensaje) => { cuentaSinPermiso = u; $('spPedidoEstado').textContent = ''; $('spUid').textContent = u.uid; $('spError').textContent = mensaje; mostrar('vSinPermiso'); };
 
 $('formLogin').addEventListener('submit', async e => {
   e.preventDefault();
@@ -276,7 +277,7 @@ const alSnapshot = snap => {
 };
 const alErrorEscucha = e => {
   console.error('[Z18 cocina] La escucha de pedidos se cortó:', e);
-  if (e && (e.code === 'permission-denied' || e.code === 'unauthenticated')) { const u = usuario; pararTablero(); usuario = null; turnoActivo = false; pedirSonido(false); if (u) sinPermiso(u, 'Esta cuenta ya no tiene permiso para ver los pedidos.'); return; }
+  if (e && (e.code === 'permission-denied' || e.code === 'unauthenticated')) { const u = usuario; pararTablero(); usuario = null; esDueno = false; turnoActivo = false; pedirSonido(false); if (u) sinPermiso(u, 'Esta cuenta ya no tiene permiso para ver los pedidos.'); return; }
   pintarRed('error');
   $('avisoErrorTexto').textContent = 'Se cortó la conexión con los pedidos (' + ((e && e.code) || 'error') + '). Reintentando…'; $('avisoError').hidden = false;
   clearTimeout(reintento); reintento = setTimeout(escuchar, Math.min(30000, 4000 * 2 ** reintentoN++));
@@ -389,7 +390,7 @@ $('pestanas').addEventListener('click', e => { const b = e.target.closest('butto
 let ticTac = 0;
 const iniciarTablero = () => {
   pararTablero();
-  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta(); escucharNuevos(); escucharAvisos(); escucharEntrega(); escucharHorario(); escucharEdiciones();
+  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta(); escucharNuevos(); escucharAvisos(); escucharEntrega(); escucharHorario(); escucharEdiciones(); if (esDueno) { escucharPersonal(); $('btnPersonal').hidden = false; }
   const tic = () => { $('reloj').textContent = hhmm(Date.now()); actualizarEdades(); pintarLocal(); if (Date.now() - escuchaDesde > RENOVAR_ESCUCHA_MS) escuchar(); };
   tic(); ticTac = setInterval(tic, 15000);
   window.addEventListener('online', alVolverLaRed); window.addEventListener('offline', alPerderLaRed);
@@ -402,7 +403,7 @@ function pararTablero() {
   window.removeEventListener('online', alVolverLaRed); window.removeEventListener('offline', alPerderLaRed);
   pedidos.clear(); vistos.clear(); sinVer.clear(); enEspera.clear(); movidos.clear(); tarjetas.clear(); sembrado = false; reintentoN = 0;
   ESTADOS.forEach(k => $(COLUMNA[k]).replaceChildren());
-  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); pararResumen(); pararEntrega(); pararHorario(); pararEdiciones(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
+  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); pararResumen(); pararEntrega(); pararHorario(); pararEdiciones(); pararPersonal(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
 }
 
 // ───────────────────────── 7) Códigos de Puntos Z ─────────────────────────
@@ -1340,6 +1341,10 @@ const AYUDA = [
     sirve: 'Sumás un producto a la carta (nombre, sección, precio, descripción y foto) sin esperar una actualización de la web.',
     pasos: ['Completá el nombre, elegí la sección y poné el precio.', 'Si querés, agregá una descripción y una foto (se recorta sola y se achica).', 'Tocá «Crear producto»: en aproximadamente 1 minuto aparece en la web.', 'En la lista de abajo podés editarlo, ocultarlo o borrarlo.'],
     ojo: 'El nombre no se puede cambiar después: para renombrar, borrá y creá de nuevo. Máximo 20 productos nuevos.' },
+  { modo: 'personal', icono: 'i-users', titulo: 'Personal', panel: 'panelPersonal', breve: 'Dar o sacar acceso al panel (solo el dueño).',
+    sirve: 'Elegís quién del equipo puede entrar al panel, sin tocar Firebase. Esta pestaña la ve solo el dueño.',
+    pasos: ['La persona entra a admin.html con su cuenta y toca «Pedir acceso» (escribe su nombre).', 'En «Pedidos de acceso» vas a verla: tocá «Aceptar» (o «Rechazar»).', 'Para sacar a alguien, tocá «Sacar» en «Equipo»: pierde el acceso enseguida.', 'Si no puede pedir acceso, agregala con su ID.'],
+    ojo: 'Todos los del equipo ven los pedidos y pueden cambiar precios, stock y el resto. Solo vos (el dueño) manejás el equipo. No te podés sacar a vos.' },
   { modo: 'editar', icono: 'i-pencil', titulo: 'Editar', panel: 'panelEditar', breve: 'Cambiar el nombre visible, la descripción o la foto de un producto.',
     sirve: 'Los productos que ya estaban en la carta se pueden retocar sin esperar una actualización de la web: otra foto, otra descripción, otro nombre en la tarjeta.',
     pasos: ['Tocá «Editar» en el producto.', 'Cambiá el nombre, la descripción o elegí una foto nueva (se recorta y se achica sola). Lo que dejes vacío queda como siempre.', 'Tocá «Guardar cambios»: en aproximadamente 1 minuto lo ve la web.', '«Volver al original» borra todos los cambios de ese producto.'],
@@ -1394,6 +1399,96 @@ const armarAyuda = () => {
 };
 armarAyuda();
 $('modos').addEventListener('click', e => { const b = e.target.closest('button[data-modo="ayuda"]'); if (b) { try { localStorage.setItem('z18_ayuda_vista', '1'); } catch (x) {} b.classList.remove('sin-ver'); } });
+
+// ───────────────────────── Personal (Actualización 11) ─────────────────────────
+// staff/{uid} = { rol: 'dueno' | 'personal', nombre, email, creadoEn, creadoPor } · solicitudes_staff/{uid} = { email, nombre, creadoEn }.
+// El «dueño» (rol 'dueno') se marca a mano en la consola de Firebase; desde acá solo se crea gente con rol 'personal'.
+let equipo = [], solicitudes = [], personalBajas = [], personalListo = false, ocupadoPersonal = false;
+const errorPersonal = e => (e && e.code === 'permission-denied'
+  ? 'Firebase no lo permitió. Falta publicar las reglas de «Personal» o tu cuenta no tiene rol «dueno».'
+  : 'No se pudo conectar. Revisá internet e intentá de nuevo.');
+const textoPe = (v, max) => String(v || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+const pintarPersonal = () => {
+  $('peAgregar').disabled = !personalListo || ocupadoPersonal;
+  $('peSolicitudes').replaceChildren(...(solicitudes.length ? solicitudes.map(s => el('div', { class: 'pr-item', dataset: { uid: s.id } },
+    el('span', null, s.nombre || 'Sin nombre', el('small', { class: 'suave' }, s.email || s.id)),
+    el('div', { class: 'pr-acciones' },
+      el('button', { type: 'button', class: 'btn chico', disabled: ocupadoPersonal, onclick: () => aceptarSolicitud(s) }, 'Aceptar'),
+      el('button', { type: 'button', class: 'btn chico peligro', disabled: ocupadoPersonal, onclick: () => rechazarSolicitud(s) }, 'Rechazar')))) : [el('p', { class: 'suave chico' }, personalListo ? 'No hay pedidos pendientes.' : 'Cargando…')]));
+  $('peEquipo').replaceChildren(...equipo.map(m => {
+    const yo = usuario && m.id === usuario.uid, protegido = yo || m.rol === 'dueno';
+    return el('div', { class: 'pr-item', dataset: { uid: m.id } },
+      el('span', null, m.nombre || 'Sin nombre', m.rol === 'dueno' ? el('span', { class: 'etiqueta-ed' }, 'Dueño') : null, yo ? el('span', { class: 'etiqueta-ed' }, 'Vos') : null, el('small', { class: 'suave' }, m.email || m.id)),
+      el('div', { class: 'pr-acciones' }, protegido ? null : el('button', { type: 'button', class: 'btn chico peligro', disabled: ocupadoPersonal, onclick: () => sacarDelEquipo(m) }, 'Sacar')));
+  }));
+};
+const nuevoMiembro = (uid, nombre, email) => ({ rol: 'personal', nombre, email, creadoEn: fb.serverTimestamp(), creadoPor: usuario.uid });
+async function operarPersonal(tarea, error) {
+  if (!usuario || !esDueno || !personalListo || ocupadoPersonal) return;
+  ocupadoPersonal = true; $('peError').textContent = ''; pintarPersonal();
+  try { await conTiempo(tarea()); return true; }
+  catch (e) { console.error('[Z18 personal]', e); $('peError').textContent = e && e.code === 'timeout' ? 'Firebase no respondió. Revisá si se hizo antes de repetirlo.' : errorPersonal(e); avisar(error, true); }
+  finally { ocupadoPersonal = false; pintarPersonal(); }
+}
+const aceptarSolicitud = async s => {
+  if (!window.confirm(`¿Dar acceso a ${s.nombre || 'esta persona'} (${s.email || s.id})? Va a poder ver los pedidos y cambiar precios, stock y el resto del panel.`)) return;
+  const lote = fb.writeBatch(fb.db);
+  lote.set(fb.doc(fb.db, 'staff', s.id), nuevoMiembro(s.id, s.nombre || 'Sin nombre', s.email));
+  lote.delete(fb.doc(fb.db, 'solicitudes_staff', s.id));
+  if (await operarPersonal(() => lote.commit(), 'No se pudo dar el acceso')) avisar('Acceso dado');
+};
+const rechazarSolicitud = async s => {
+  if (!window.confirm(`¿Rechazar el pedido de ${s.nombre || s.email || 'esta persona'}?`)) return;
+  if (await operarPersonal(() => fb.deleteDoc(fb.doc(fb.db, 'solicitudes_staff', s.id)), 'No se pudo rechazar')) avisar('Pedido rechazado');
+};
+const sacarDelEquipo = async m => {
+  if (!window.confirm(`¿Sacar a ${m.nombre || 'esta persona'} del equipo? Pierde el acceso al panel enseguida.`)) return;
+  if (await operarPersonal(() => fb.deleteDoc(fb.doc(fb.db, 'staff', m.id)), 'No se pudo sacar')) avisar('Sacado del equipo');
+};
+$('formPersonal').addEventListener('submit', async e => {
+  e.preventDefault();
+  const uid = $('peUid').value.trim(), nombre = textoPe($('peNombre').value, 40);
+  const error = !/^[A-Za-z0-9]{20,40}$/.test(uid) ? 'El ID no es válido: copialo completo de la pantalla «Sin permiso».' : !nombre ? 'Escribí el nombre.' : equipo.some(m => m.id === uid) ? 'Esa cuenta ya está en el equipo.' : usuario && uid === usuario.uid ? 'Ese ID es el tuyo.' : '';
+  $('peError').textContent = error;
+  if (error) return;
+  const lote = fb.writeBatch(fb.db);
+  lote.set(fb.doc(fb.db, 'staff', uid), nuevoMiembro(uid, nombre, ''));
+  lote.delete(fb.doc(fb.db, 'solicitudes_staff', uid));       // si había pedido de esa cuenta, ya no hace falta
+  if (await operarPersonal(() => lote.commit(), 'No se pudo agregar')) { $('formPersonal').reset(); avisar('Agregado al equipo'); }
+});
+function escucharPersonal() {
+  pararPersonal();
+  const fallo = e => { console.error('[Z18 personal]', e); $('peError').textContent = errorPersonal(e); };
+  personalBajas.push(fb.onSnapshot(fb.collection(fb.db, 'staff'), snap => {
+    equipo = snap.docs.map(d => { const x = d.data() || {}; return { id: d.id, rol: x.rol === 'dueno' ? 'dueno' : 'personal', nombre: textoPe(x.nombre, 40), email: textoPe(x.email, 100) }; })
+      .sort((a, b) => (a.rol === 'dueno' ? 0 : 1) - (b.rol === 'dueno' ? 0 : 1) || (a.nombre < b.nombre ? -1 : 1));
+    personalListo = true; pintarPersonal();
+  }, fallo));
+  personalBajas.push(fb.onSnapshot(fb.collection(fb.db, 'solicitudes_staff'), snap => {
+    solicitudes = snap.docs.map(d => { const x = d.data() || {}; return { id: d.id, nombre: textoPe(x.nombre, 40), email: textoPe(x.email, 100) }; });
+    pintarPersonal();
+  }, fallo));
+}
+function pararPersonal() {
+  personalBajas.forEach(f => f()); personalBajas = [];
+  equipo = []; solicitudes = []; personalListo = false; ocupadoPersonal = false;
+  $('btnPersonal').hidden = true; if ($('vTablero').dataset.modo === 'personal') verModo('pedidos');
+  $('formPersonal').reset(); $('peError').textContent = ''; pintarPersonal();
+}
+// Desde la pantalla «Sin permiso»: la persona pide acceso y el dueño lo ve en su panel
+$('spPedir').addEventListener('click', async () => {
+  const u = cuentaSinPermiso, nombre = textoPe($('spNombre').value, 40), est = $('spPedidoEstado');
+  if (!u) return;
+  if (!nombre) { est.textContent = 'Escribí tu nombre.'; return; }
+  $('spPedir').disabled = true; est.textContent = 'Enviando…';
+  try {
+    await conTiempo(fb.setDoc(fb.doc(fb.db, 'solicitudes_staff', u.uid), { email: String(u.email || '').slice(0, 100), nombre, creadoEn: fb.serverTimestamp() }));
+    est.textContent = 'Listo: le avisamos al dueño. Cuando te acepte, tocá «Ya lo creé: reintentar».';
+  } catch (e) {
+    console.error('[Z18 personal]', e);
+    est.textContent = e && e.code === 'permission-denied' ? 'No se pudo enviar (puede que ya hayas pedido antes). Avisale al dueño.' : 'No se pudo conectar. Intentá de nuevo.';
+  } finally { $('spPedir').disabled = false; }
+});
 
 // ───────────────────────── Editar productos que ya existen (Actualización 9) ─────────────────────────
 // config/ediciones = { items: { 'Nombre original': { nombre, descripcion, foto: 'pXXXXXXXXXX', fotoV } } }; la foto va en fotos_productos/{foto}.

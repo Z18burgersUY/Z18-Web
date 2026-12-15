@@ -24,6 +24,7 @@
 <symbol id="i-bell" viewBox="0 0 448 512"><path d="M224 0c-17.7 0-32 14.3-32 32l0 19.2C119 66 64 130.6 64 208l0 18.8c0 47-17.3 92.4-48.5 127.6l-7.4 8.3c-8.4 9.4-10.4 22.9-5.3 34.4S19.4 416 32 416l384 0c12.6 0 24-7.4 29.2-18.9s3.1-25-5.3-34.4l-7.4-8.3C401.3 319.2 384 273.9 384 226.8l0-18.8c0-77.4-55-142-128-156.8L256 32c0-17.7-14.3-32-32-32zm45.3 493.3c12-12 18.7-28.3 18.7-45.3l-64 0-64 0c0 17 6.7 33.3 18.7 45.3s28.3 18.7 45.3 18.7s33.3-6.7 45.3-18.7z"/></symbol>
 <symbol id="i-check" viewBox="0 0 448 512"><path d="M438.6 105.4c12.5 12.5 12.5 32.8 0 45.3l-256 256c-12.5 12.5-32.8 12.5-45.3 0l-128-128c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0L160 338.7 393.4 105.4c12.5-12.5 32.8-12.5 45.3 0z"/></symbol>
 <symbol id="i-circle-question" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 15.6a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6zm1.2-4.7v.7h-2.4v-1.2c0-1.2.7-1.8 1.5-2.3.5-.4.8-.6.8-1.1 0-.5-.4-.9-1.1-.9-.7 0-1.2.4-1.4 1.2l-2.2-.5C8.7 7.4 10 6.2 12 6.2c2 0 3.5 1.1 3.5 2.9 0 1.3-.8 2-1.7 2.6-.5.3-.6.6-.6 1.2z"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 13c-3.3 0-7 1.7-7 4.5V20h14v-2.5c0-2.8-3.7-4.5-7-4.5zm8.2.1c2.4.5 4.8 1.9 4.8 4.4V20h-4v-2.5c0-1.7-.7-3.2-1.8-4.4z"/></symbol>
 <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M3 17.3V21h3.7l10.9-10.9-3.7-3.7L3 17.3zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7L20.7 7z"/></symbol>
 <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5v4.6l3.7 2.2-.9 1.5L11 12.5V7z"/></symbol>
 <symbol id="i-copy" viewBox="0 0 448 512"><path d="M208 0L332.1 0c12.7 0 24.9 5.1 33.9 14.1l67.9 67.9c9 9 14.1 21.2 14.1 33.9L448 336c0 26.5-21.5 48-48 48l-192 0c-26.5 0-48-21.5-48-48l0-288c0-26.5 21.5-48 48-48zM48 128l80 0 0 64-64 0 0 256 192 0 0-32 64 0 0 48c0 26.5-21.5 48-48 48L48 512c-26.5 0-48-21.5-48-48L0 176c0-26.5 21.5-48 48-48z"/></symbol>
@@ -76,6 +77,13 @@
     <p id="spTexto" class="suave">Esta cuenta puede entrar, pero todavía no es del personal de cocina.</p>
     <p class="suave">Para habilitarla: en Firebase → Firestore → colección <b>staff</b> → «Agregar documento» con este ID (el campo que quieras, por ejemplo <code>rol: "cocina"</code>):</p>
     <p><code id="spUid" class="uid"></code></p>
+    <div id="spPedido">
+      <p class="suave">O, si trabajás en el local: escribí tu nombre y pedí acceso. El dueño lo ve en su panel y te habilita.</p>
+      <label for="spNombre">Tu nombre</label>
+      <input id="spNombre" type="text" maxlength="40" autocomplete="name">
+      <button id="spPedir" class="btn" type="button">Pedir acceso</button>
+      <p id="spPedidoEstado" class="suave chico" role="status"></p>
+    </div>
     <p id="spError" class="error" role="alert"></p>
     <div class="fila">
       <button id="spReintentar" class="btn principal" type="button">Ya lo creé: reintentar</button>
@@ -103,6 +111,7 @@
       <button type="button" class="btn" data-modo="precios" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-ticket"/></svg><span>Precios</span></button>
       <button type="button" class="btn" data-modo="nuevos" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><span>Nuevos</span></button>
       <button type="button" class="btn" data-modo="editar" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-pencil"/></svg><span>Editar</span></button>
+      <button type="button" id="btnPersonal" class="btn" data-modo="personal" aria-pressed="false" hidden><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-users"/></svg><span>Personal</span></button>
       <button type="button" class="btn" data-modo="avisos" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span>Avisos</span></button>
       <button type="button" class="btn" data-modo="resumen" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-motorcycle"/></svg><span>Resumen</span></button>
       <button type="button" class="btn" data-modo="entrega" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-location-dot"/></svg><span>Entrega</span></button>
@@ -158,6 +167,30 @@
     <summary>Cancelados <b id="cNcancelado">0</b></summary>
     <div id="lCancelado" class="lista"></div>
   </details>
+
+  <!-- ═══ Personal (Actualización 11): solo lo ve el dueño ═══ -->
+  <section id="panelPersonal" class="stock nuevos" aria-labelledby="peTitulo">
+    <div class="caja">
+      <h3 id="peTitulo">Pedidos de acceso</h3>
+      <p class="suave chico">Quien trabaja en el local entra a <b>admin.html</b> con su cuenta, toca «Pedir acceso» y aparece acá.</p>
+      <div id="peSolicitudes" class="rs-lista"></div>
+    </div>
+    <div class="caja">
+      <h3>Equipo</h3>
+      <p class="suave chico">Todo el equipo ve los pedidos y puede cambiar precios, stock y el resto del panel. Esta pestaña la ve solo el dueño.</p>
+      <div id="peEquipo"></div>
+    </div>
+    <form id="formPersonal" class="caja" novalidate>
+      <h3>Agregar con el ID</h3>
+      <p class="suave chico">Si preferís, pegá el ID que se ve en la pantalla «Sin permiso» de la persona.</p>
+      <label for="peUid">ID de la cuenta</label>
+      <input id="peUid" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+      <label for="peNombre">Nombre</label>
+      <input id="peNombre" type="text" maxlength="40" autocomplete="off">
+      <p id="peError" class="error" role="alert"></p>
+      <button id="peAgregar" class="btn principal grande" type="submit" disabled>Agregar al equipo</button>
+    </form>
+  </section>
 
   <!-- ═══ Editar productos que ya existen (Actualización 9) ═══ -->
   <section id="panelEditar" class="stock nuevos" aria-labelledby="edTitulo">
