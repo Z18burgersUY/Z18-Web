@@ -140,6 +140,36 @@
     l => (Array.isArray(l) ? l : []).filter(a => a && /^a[a-z0-9]{10}$/.test(a.id) && texto(a.titulo, 2, 60) && texto(a.texto || '', 0, 200) && entero(a.hasta, 0, 9e15) && entero(a.creado, 0, 9e15)).sort((a, b) => b.creado - a.creado), 'z18:avisos');
   const listaOfertas = crearLista(URL_OFERTAS, 'ofertas', 'z18_ofertas_cfg',
     l => (Array.isArray(l) ? l : []).filter(o => o && /^o[a-z0-9]{10}$/.test(o.id) && texto(o.nombre, 2, 60) && entero(o.precio, 1, 100000) && entero(o.hasta, 1, 9e15)).sort((a, b) => a.creado - b.creado), 'z18:ofertas');
+  // ── Actualización 8: horario del local editable (config/horario = { lun…dom: '20:00-23:00' | '' , excepciones: { id: { fecha, turnos, nota } } }) ──
+  const URL_HORARIO = URL_STOCK.replace('/config/stock?', '/config/horario?'), CLAVE_HORARIO = 'z18_horario_cfg';
+  const DIAS_H = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'];
+  const HORA = '(?:[0-3]?\\d|4[0-7]):[0-5]\\d', TURNO_OK = new RegExp(`^(?:${HORA}-${HORA}(?:,${HORA}-${HORA})?)?$`);     // '' = cerrado; hasta 2 turnos por día
+  const validaHorario = h => {
+    if (!h || typeof h !== 'object' || !h.dias || !DIAS_H.every(d => typeof h.dias[d] === 'string' && TURNO_OK.test(h.dias[d]))) return null;   // doc roto: la web usa el horario escrito en el código
+    const ex = (Array.isArray(h.excepciones) ? h.excepciones : []).filter(x => x && /^e[a-z0-9]{10}$/.test(x.id) && /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && typeof x.turnos === 'string' && TURNO_OK.test(x.turnos) && texto(x.nota || '', 0, 40));
+    return { dias: Object.fromEntries(DIAS_H.map(d => [d, h.dias[d]])), excepciones: ex.sort((a, b) => (a.fecha < b.fecha ? -1 : 1)) };
+  };
+  let horario = null, pidiendoHorario = null;
+  try { horario = validaHorario(JSON.parse(localStorage.getItem(CLAVE_HORARIO))); } catch (e) {}
+  const actualizarHorario = () => pidiendoHorario || (pidiendoHorario = fetch(URL_HORARIO, { cache: 'no-store' })
+    .then(async r => {
+      let nuevo = null;
+      if (r.status !== 404) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const f = (await r.json()).fields || {}, mapa = (((f.excepciones || {}).mapValue || {}).fields) || {};
+        nuevo = validaHorario({
+          dias: Object.fromEntries(DIAS_H.map(d => [d, (f[d] || {}).stringValue])),
+          excepciones: Object.entries(mapa).map(([id, v]) => ({ ...plano((v.mapValue || {}).fields), id }))
+        });
+      }
+      if (JSON.stringify(nuevo) !== JSON.stringify(horario)) {
+        horario = nuevo;
+        try { if (nuevo) localStorage.setItem(CLAVE_HORARIO, JSON.stringify(nuevo)); else localStorage.removeItem(CLAVE_HORARIO); } catch (e) {}
+        document.dispatchEvent(new CustomEvent('z18:horario'));
+      }
+    })
+    .catch(e => console.warn('[Z18 horario] No se pudo leer:', e.message))        // si falla se conserva lo último que se sabía
+    .finally(() => { pidiendoHorario = null; }));
   const stylePromo = document.createElement('style');
   stylePromo.textContent = '.z18-franja{position:relative;background:#ffb700;color:#1a1200;padding:.55rem 2.6rem .55rem 1rem;text-align:center;font-size:.9rem;line-height:1.35}.z18-franja p{margin:0}.z18-franja button{position:absolute;right:.4rem;top:50%;transform:translateY(-50%);min-width:2.25rem;min-height:2.25rem;border:0;background:transparent;color:inherit;font-size:1.5rem;line-height:1;cursor:pointer}.z18-antes{text-decoration:line-through;opacity:.65;font-size:.72em;margin-right:.4em;font-weight:500}';
   document.head.appendChild(stylePromo);
@@ -202,9 +232,9 @@
     .catch(e => console.warn('[Z18 stock] No se pudo leer el stock:', e.message))
     .finally(() => { pidiendo = null; }));
 
-  const actualizar = () => Promise.all([actualizarStock(), actualizarLocal(), actualizarCarta(), actualizarNuevos(), listaAvisos.actualizar(), listaOfertas.actualizar()]);
+  const actualizar = () => Promise.all([actualizarStock(), actualizarLocal(), actualizarCarta(), actualizarNuevos(), listaAvisos.actualizar(), listaOfertas.actualizar(), actualizarHorario()]);
 
-  window.Z18Stock = { agotado, actualizar, pintar, modoLocal, carta: () => carta, config: leerConfig,
+  window.Z18Stock = { agotado, actualizar, pintar, modoLocal, carta: () => carta, config: leerConfig, horario: () => horario,
                      avisos: () => listaAvisos.lista().filter(a => !a.hasta || a.hasta > Date.now()),
                      ofertas: () => Object.fromEntries(listaOfertas.lista().filter(o => o.hasta > Date.now()).map(o => [o.nombre, { precio: o.precio, hasta: o.hasta }])),
                      nuevos: () => productos.map(p => ({ ...p, foto: fotos[p.id] ? fotos[p.id].foto : '' })) };

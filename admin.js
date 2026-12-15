@@ -389,7 +389,7 @@ $('pestanas').addEventListener('click', e => { const b = e.target.closest('butto
 let ticTac = 0;
 const iniciarTablero = () => {
   pararTablero();
-  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta(); escucharNuevos(); escucharAvisos(); escucharEntrega();
+  pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta(); escucharNuevos(); escucharAvisos(); escucharEntrega(); escucharHorario();
   const tic = () => { $('reloj').textContent = hhmm(Date.now()); actualizarEdades(); pintarLocal(); if (Date.now() - escuchaDesde > RENOVAR_ESCUCHA_MS) escuchar(); };
   tic(); ticTac = setInterval(tic, 15000);
   window.addEventListener('online', alVolverLaRed); window.addEventListener('offline', alPerderLaRed);
@@ -402,7 +402,7 @@ function pararTablero() {
   window.removeEventListener('online', alVolverLaRed); window.removeEventListener('offline', alPerderLaRed);
   pedidos.clear(); vistos.clear(); sinVer.clear(); enEspera.clear(); movidos.clear(); tarjetas.clear(); sembrado = false; reintentoN = 0;
   ESTADOS.forEach(k => $(COLUMNA[k]).replaceChildren());
-  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); pararResumen(); pararEntrega(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
+  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); pararResumen(); pararEntrega(); pararHorario(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
 }
 
 // ───────────────────────── 7) Códigos de Puntos Z ─────────────────────────
@@ -1253,6 +1253,10 @@ const AYUDA = [
     sirve: 'Por defecto la web abre y cierra sola según tus horarios. Acá podés cambiarlo a mano, por ejemplo si cerrás antes o abrís un día especial.',
     pasos: ['«Automático»: sigue los horarios de siempre.', '«Abierto»: la web toma pedidos aunque sea fuera de horario.', '«Cerrado»: la web no deja enviar pedidos.'],
     ojo: 'El cambio manual vuelve solo a «Automático» al día siguiente (a las 6:00 de la mañana).' },
+  { modo: 'horarios', icono: 'i-clock', titulo: 'Horarios', panel: 'panelHorarios', breve: 'Cambiar los días y horas en que abrís.',
+    sirve: 'La web dice «Abierto» o «Cerrado» según este horario. Acá lo cambiás sin tocar código, y podés marcar días especiales (feriados).',
+    pasos: ['Tildá los días en que abrís y poné desde y hasta qué hora. Si cerrás de madrugada, poné esa hora (20:00 a 02:00).', 'Si en un día abrís dos veces (mediodía y noche), completá también el segundo turno.', 'Tocá «Guardar horario»: en aproximadamente 1 minuto lo ve la web.', 'Para un feriado, usá «Día especial»: elegí la fecha y si cerrás o abrís en otro horario.'],
+    ojo: 'No cambia «Nuestros horarios» del pie de la web ni lo que ve Google: eso sigue como está escrito en la página. Para cerrar a último momento usá «Local».' },
   { modo: 'precios', icono: 'i-ticket', titulo: 'Precios', panel: 'panelPrecios', breve: 'Cambiar precios y ocultar productos de la carta.',
     sirve: 'Cambiás el precio de cualquier producto de la carta o lo escondés de la web sin tocar código.',
     pasos: ['Buscá el producto y escribí el precio nuevo.', 'Tocá para guardar y confirmá el cambio.', 'Con el botón del ojo ocultás el producto; tocalo otra vez para mostrarlo.'],
@@ -1311,6 +1315,139 @@ const armarAyuda = () => {
 };
 armarAyuda();
 $('modos').addEventListener('click', e => { const b = e.target.closest('button[data-modo="ayuda"]'); if (b) { try { localStorage.setItem('z18_ayuda_vista', '1'); } catch (x) {} b.classList.remove('sin-ver'); } });
+
+// ───────────────────────── Horarios del local (Actualización 8) ─────────────────────────
+// config/horario = { lun…dom: '20:00-23:00' (hasta 2 turnos separados por coma; '' = cerrado), excepciones: { id: { fecha:'AAAA-MM-DD', turnos, nota, creado } } }
+// Un cierre pasada la medianoche se guarda como hora ≥ 24 ('20:00-26:00' = hasta las 02:00). Los días se cuentan en hora de Montevideo.
+const DIAS_HO = [['lun', 'Lunes'], ['mar', 'Martes'], ['mie', 'Miércoles'], ['jue', 'Jueves'], ['vie', 'Viernes'], ['sab', 'Sábado'], ['dom', 'Domingo']];
+const HORARIO_ORIGINAL = { lun: '', mar: '', mie: '20:00-23:00', jue: '20:00-23:00', vie: '20:00-24:00', sab: '20:00-24:00', dom: '20:00-23:00' };    // el mismo de app.js
+const MAX_EXCEPCIONES = 20;
+let horarioCfg = null, horarioBaja = null, horarioOk = false, horarioTocado = false, guardandoHorario = false;
+const refHorario = () => fb.doc(fb.db, 'config', 'horario');
+const minDe = v => { const m = /^(\d{1,2}):([0-5]\d)$/.exec(v || ''); return m ? +m[1] * 60 + +m[2] : NaN; };
+const horaDe2 = min => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+const hoy_uy = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+const errorHorario = e => (e && e.code === 'permission-denied'
+  ? 'Firebase no lo permitió. Falta publicar las reglas de Horarios en Firebase → Firestore → Reglas.'
+  : 'No se pudo conectar. Revisá internet e intentá de nuevo.');
+// '20:00' y '00:00' (o '02:00') → '20:00-24:00' / '20:00-26:00' ; devuelve { texto } o { error }
+const turnoATexto = (desde, hasta) => {
+  const a = minDe(desde), c0 = minDe(hasta);
+  if (Number.isNaN(a) || Number.isNaN(c0)) return { error: 'Completá la hora de apertura y la de cierre.' };
+  const c = c0 <= a ? c0 + 1440 : c0;
+  if (c - a > 18 * 60) return { error: 'Un turno no puede durar más de 18 horas.' };
+  return { a, c, texto: `${horaDe2(a)}-${horaDe2(c)}` };
+};
+const textoATurnos = s => (s ? s.split(',').map(t => t.split('-').map(minDe)) : []);
+const refsHo = {};
+DIAS_HO.forEach(([k, nombre]) => {
+  const r = refsHo[k] = {
+    abierto: el('input', { type: 'checkbox', id: `ho-${k}` }),
+    d1: el('input', { type: 'time', 'aria-label': `${nombre}: abre` }), h1: el('input', { type: 'time', 'aria-label': `${nombre}: cierra` }),
+    d2: el('input', { type: 'time', 'aria-label': `${nombre}: segundo turno, abre` }), h2: el('input', { type: 'time', 'aria-label': `${nombre}: segundo turno, cierra` })
+  };
+  r.turnos = el('div', { class: 'ho-turnos' },
+    el('div', { class: 'ho-turno' }, el('div', null, el('small', null, 'Abre'), r.d1), el('div', null, el('small', null, 'Cierra'), r.h1)),
+    el('div', { class: 'ho-turno' }, el('div', null, el('small', null, 'Segundo turno: abre (opcional)'), r.d2), el('div', null, el('small', null, 'Cierra'), r.h2)));
+  const ver = () => { r.turnos.hidden = !r.abierto.checked; };
+  r.abierto.addEventListener('change', ver);
+  r.ver = ver;
+  $('hoDias').append(el('div', { class: 'ho-dia' }, el('label', { for: `ho-${k}` }, r.abierto, nombre), r.turnos));
+});
+const llenarHorario = dias => {
+  DIAS_HO.forEach(([k]) => {
+    const r = refsHo[k], t = textoATurnos(dias[k] || '');
+    r.abierto.checked = t.length > 0;
+    [r.d1.value, r.h1.value, r.d2.value, r.h2.value] = ['', '', '', ''];
+    if (t[0]) { r.d1.value = horaDe2(t[0][0]); r.h1.value = horaDe2(t[0][1] % 1440); }
+    if (t[1]) { r.d2.value = horaDe2(t[1][0]); r.h2.value = horaDe2(t[1][1] % 1440); }
+    r.ver();
+  });
+};
+document.getElementById('formHorario').addEventListener('input', () => { horarioTocado = true; });
+$('hoRestaurar').addEventListener('click', () => { llenarHorario(HORARIO_ORIGINAL); horarioTocado = true; $('hoError').textContent = 'Listo: tocá «Guardar horario» para aplicarlo.'; });
+$('formHorario').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!usuario || !horarioOk || guardandoHorario) return;
+  const datos = {}; let error = '';
+  for (const [k, nombre] of DIAS_HO) {
+    const r = refsHo[k];
+    if (!r.abierto.checked) { datos[k] = ''; continue; }
+    const t1 = turnoATexto(r.d1.value, r.h1.value);
+    if (t1.error) { error = `${nombre}: ${t1.error}`; break; }
+    const hay2 = r.d2.value || r.h2.value;
+    if (!hay2) { datos[k] = t1.texto; continue; }
+    const t2 = turnoATexto(r.d2.value, r.h2.value);
+    if (t2.error) { error = `${nombre} (segundo turno): ${t2.error}`; break; }
+    if (t2.a < t1.c) { error = `${nombre}: el segundo turno tiene que empezar después de que termina el primero.`; break; }
+    if (t2.c > 2880) { error = `${nombre}: el segundo turno termina demasiado tarde.`; break; }
+    datos[k] = `${t1.texto},${t2.texto}`;
+  }
+  $('hoError').textContent = error;
+  if (error) return;
+  guardandoHorario = true; $('hoGuardar').disabled = true; $('hoGuardar').textContent = 'Guardando…';
+  try {
+    await conTiempo(fb.setDoc(refHorario(), { ...datos, ...firma() }, { merge: true }));
+    horarioTocado = false; avisar('Horario guardado');
+  } catch (err) {
+    console.error('[Z18 horario]', err);
+    $('hoError').textContent = err && err.code === 'timeout' ? 'Firebase no respondió. Revisá si se guardó antes de repetirlo.' : errorHorario(err);
+  } finally { guardandoHorario = false; $('hoGuardar').disabled = !horarioOk; $('exGuardar').disabled = !horarioOk; $('hoGuardar').textContent = 'Guardar horario'; }
+});
+$('exTipo').addEventListener('change', () => { $('exHoras').hidden = $('exTipo').value !== 'especial'; });
+$('formExcepcion').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!usuario || !horarioOk || guardandoHorario) return;
+  const fecha = $('exFecha').value, hoy = hoy_uy(), cfg = (horarioCfg && horarioCfg.excepciones) || {}, nota = $('exNota').value.replace(/\s+/g, ' ').trim();
+  const venc = Object.entries(cfg).filter(([, v]) => v.fecha < hoy).map(([id]) => id), vigentes = Object.entries(cfg).filter(([id]) => !venc.includes(id));
+  let turnos = '', error = '';
+  if ($('exTipo').value === 'especial') { const t = turnoATexto($('exDesde').value, $('exHasta').value); if (t.error) error = t.error; else turnos = t.texto; }
+  if (!error) error = !/^\d{4}-\d{2}-\d{2}$/.test(fecha) ? 'Elegí la fecha.'
+    : fecha < hoy ? 'La fecha ya pasó.'
+    : fecha > new Date(Date.now() - 3 * 3600e3 + 366 * 864e5).toISOString().slice(0, 10) ? 'Elegí una fecha dentro del próximo año.'
+    : vigentes.some(([, v]) => v.fecha === fecha) ? 'Ya hay un día especial para esa fecha. Quitalo primero.'
+    : vigentes.length >= MAX_EXCEPCIONES ? `Llegaste al máximo de ${MAX_EXCEPCIONES} días especiales. Quitá alguno.` : '';
+  $('exError').textContent = error;
+  if (error) return;
+  guardandoHorario = true; $('exGuardar').disabled = true;
+  const mapa = { [idDe('e')]: { fecha, turnos, nota, creado: Date.now() } };
+  venc.forEach(v => { mapa[v] = fb.deleteField(); });
+  try { await conTiempo(fb.setDoc(refHorario(), { excepciones: mapa, ...firma() }, { merge: true })); $('formExcepcion').reset(); $('exHoras').hidden = true; avisar('Día especial agregado'); }
+  catch (err) { console.error('[Z18 horario]', err); $('exError').textContent = err && err.code === 'timeout' ? 'Firebase no respondió. Revisá si se guardó antes de repetirlo.' : errorHorario(err); }
+  finally { guardandoHorario = false; $('exGuardar').disabled = !horarioOk; }
+});
+const pintarExcepciones = () => {
+  const hoy = hoy_uy(), lista = Object.entries((horarioCfg && horarioCfg.excepciones) || {}).sort((a, b) => (a[1].fecha < b[1].fecha ? -1 : 1));
+  $('exLista').replaceChildren(...lista.map(([id, v]) => {
+    const [y, m, d] = v.fecha.split('-'), pasada = v.fecha < hoy;
+    const detalle = `${v.turnos ? 'Abrimos ' + v.turnos.split(',').map(t => t.split('-').map(x => horaDe2(minDe(x) % 1440)).join(' a ')).join(' y ') : 'Cerrado'}${v.nota ? ' · ' + v.nota : ''}${pasada ? ' · ya pasó' : ''}`;
+    return el('div', { class: 'pr-item' + (pasada ? ' oculto' : ''), dataset: { fecha: v.fecha } },
+      el('span', null, `${d}/${m}/${y}`, el('small', { class: 'suave' }, detalle)),
+      el('div', { class: 'pr-acciones' }, el('button', { type: 'button', class: 'btn chico peligro', onclick: async () => {
+        if (!usuario || !window.confirm(`¿Quitar el día especial del ${d}/${m}/${y}?`)) return;
+        try { await conTiempo(fb.setDoc(refHorario(), { excepciones: { [id]: fb.deleteField() }, ...firma() }, { merge: true })); }
+        catch (err) { console.error('[Z18 horario]', err); avisar(errorHorario(err), true); }
+      } }, pasada ? 'Quitar' : 'Quitar')));
+  }));
+};
+function escucharHorario() {
+  pararHorario();
+  $('hoEstado').textContent = 'Cargando…';
+  horarioBaja = fb.onSnapshot(refHorario(), { includeMetadataChanges: true }, snap => {
+    const d = snap.exists() ? snap.data() : null;
+    horarioCfg = d; horarioOk = true;
+    if (!horarioTocado) llenarHorario(d ? Object.fromEntries(DIAS_HO.map(([k]) => [k, typeof d[k] === 'string' ? d[k] : HORARIO_ORIGINAL[k]])) : HORARIO_ORIGINAL);
+    pintarExcepciones();
+    $('hoGuardar').disabled = guardandoHorario; $('exGuardar').disabled = guardandoHorario;
+    $('hoEstado').textContent = snap.metadata.hasPendingWrites ? 'Guardando… (todavía no llegó a la web)' : snap.metadata.fromCache ? 'Sin conexión: puede no estar al día.' : d ? 'Horario guardado: es el que usa la web.' : 'Todavía no guardaste un horario: la web usa el de siempre.';
+  }, e => { console.error('[Z18 horario]', e); $('hoEstado').textContent = errorHorario(e); });
+}
+function pararHorario() {
+  if (horarioBaja) { horarioBaja(); horarioBaja = null; }
+  horarioCfg = null; horarioOk = false; horarioTocado = false; guardandoHorario = false;
+  llenarHorario(HORARIO_ORIGINAL); $('formExcepcion').reset(); $('exHoras').hidden = true; $('hoError').textContent = $('exError').textContent = '';
+  $('hoGuardar').disabled = true; $('exGuardar').disabled = true; pintarExcepciones();
+}
 
 // ───────────────────────── 8) Arranque ─────────────────────────
 const arrancar = async () => {

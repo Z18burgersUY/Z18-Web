@@ -1,0 +1,18 @@
+
+    // ── Horarios del local (Actualización 8): la web los lee sin cuenta; solo el personal los cambia ──
+    match /config/horario {
+      allow get: if true;
+      allow create, update: if kdsEsStaff()
+          && request.resource.data.keys().hasOnly(['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom', 'excepciones', 'actualizadoEn', 'actualizadoPor'])
+          && request.resource.data.get('lun', '') is string && request.resource.data.get('lun', '').size() <= 40
+          && request.resource.data.get('mar', '') is string && request.resource.data.get('mar', '').size() <= 40
+          && request.resource.data.get('mie', '') is string && request.resource.data.get('mie', '').size() <= 40
+          && request.resource.data.get('jue', '') is string && request.resource.data.get('jue', '').size() <= 40
+          && request.resource.data.get('vie', '') is string && request.resource.data.get('vie', '').size() <= 40
+          && request.resource.data.get('sab', '') is string && request.resource.data.get('sab', '').size() <= 40
+          && request.resource.data.get('dom', '') is string && request.resource.data.get('dom', '').size() <= 40
+          && request.resource.data.get('excepciones', {}) is map
+          && request.resource.data.get('excepciones', {}).size() <= 20
+          && request.resource.data.actualizadoEn == request.time
+          && request.resource.data.actualizadoPor == request.auth.uid;
+    }

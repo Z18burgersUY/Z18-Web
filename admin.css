@@ -284,6 +284,19 @@ body { background: radial-gradient(60rem 26rem at 10% -10%, rgba(255, 90, 20, .1
 /* Pantalla de ayuda */
 #vTablero[data-modo="ayuda"] #pestanas, #vTablero[data-modo="ayuda"] #tablero, #vTablero[data-modo="ayuda"] #cancelados { display: none !important; }
 #vTablero:not([data-modo="ayuda"]) #panelAyuda { display: none; }
+#vTablero[data-modo="horarios"] #pestanas, #vTablero[data-modo="horarios"] #tablero, #vTablero[data-modo="horarios"] #cancelados { display: none !important; }
+#vTablero:not([data-modo="horarios"]) #panelHorarios { display: none; }
+.nuevos input[type="time"], .nuevos input[type="date"] { width: 100%; min-width: 0; min-height: 2.75rem; padding: .5rem .7rem; font: inherit; color: var(--texto); background: #0e1115; border: 1px solid var(--borde2); border-radius: 10px; }
+.ho-dias { display: grid; gap: .6rem; }
+.ho-dia { display: grid; gap: .5rem; padding: .6rem .75rem; background: var(--panel2); border: 1px solid var(--borde); border-radius: 12px; }
+.ho-dia > label { display: flex; align-items: center; gap: .6rem; min-height: 2.5rem; color: var(--texto); font-size: 1rem; }
+.ho-dia > label input { width: 1.3rem; height: 1.3rem; accent-color: var(--naranja); }
+.ho-turnos { display: grid; gap: .5rem; }
+.ho-turnos[hidden] { display: none; }
+.ho-turno { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.ho-turno > div { display: grid; gap: .2rem; min-width: 0; }
+.ho-turno[hidden] { display: none; }
+.ho-turno small { color: var(--suave); }
 .ayuda { display: grid; gap: 1rem; padding: 1rem; max-width: 58rem; margin: 0 auto; }
 .ayuda-lista { display: grid; gap: .6rem; }
 .ayuda-item { background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; overflow: hidden; }

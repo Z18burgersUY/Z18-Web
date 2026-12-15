@@ -161,11 +161,15 @@ else HORARIO.forEach(fila => {                                         // una fi
   dias.forEach(d => Number.isInteger(DIA[d]) ? TURNOS[DIA[d]].push([a, c]) : console.error(`[Z18] HORARIO: día desconocido «${String(d)}» (usá lun mar mie jue vie sab dom): se ignora ese día.`));
 });
 TURNOS.forEach(t => { t.sort((x, y) => x[0] - y[0]); const m = []; t.forEach(([a, c]) => { const u = m[m.length - 1]; if (u && a <= u[1]) u[1] = Math.max(u[1], c); else m.push([a, c]); }); t.length = 0; t.push(...m); });   // ordena y une los turnos que se pisan o se tocan (12–15 y 15–18 = un solo turno 12–18)
+// Días especiales cargados desde el panel (Actualización 8): { 'AAAA-MM-DD': [[abre, cierra], …] }; si hay uno para ese día, manda sobre el horario de la semana
+const EXCEPCIONES = {};
+const fechaIso = ms => new Date(ms - 3 * 3600000).toISOString().slice(0, 10);         // día en hora de Montevideo; ms = las 00:00 de ese día
+const turnosDelDia = (i, ms) => EXCEPCIONES[fechaIso(ms)] || TURNOS[(i + 7) % 7];
 // ¿Abierto en el instante `ms`? → { abierto: true, cierra } o { abierto: false, abre } (abre = el próximo turno, o null si no hay ninguno)
 const estadoLocal = ms => {
   const hoy = medianoche(ms), dia = diaDeSemana(ms);
   for (let d = -1; d <= 7; d++) {                                      // ayer (por si su turno pasa de medianoche), hoy y una semana adelante
-    for (const [a, c] of TURNOS[(dia + d + 7) % 7]) {
+    for (const [a, c] of turnosDelDia(dia + d, hoy + d * DIA_MS)) {
       const abre = hoy + d * DIA_MS + a * 60000, cierra = hoy + d * DIA_MS + c * 60000;
       if (ms >= abre && ms < cierra) return { abierto: true, cierra };
       if (abre > ms) return { abierto: false, abre };                  // el primer turno que todavía no empezó es el próximo
@@ -2528,3 +2532,20 @@ const revisarTiempo = () => {
 };
 $('entDireccion').addEventListener('input', revisarTiempo);
 $('cartBtn').addEventListener('click', () => setTimeout(revisarTiempo, 400));      // la dirección puede venir guardada de antes
+
+
+/* ═══ Horario del local editable desde el panel (Actualización 8) ═══
+   Si el panel guardó un horario (config/horario) manda ese; si no existe o está roto, sigue valiendo la tabla HORARIO de arriba.
+   El pie de página y los datos para Google siguen diciendo lo que está escrito en index.html. */
+const TURNOS_BASE = TURNOS.map(t => t.map(x => [...x]));
+const turnosDeTexto = s => (s ? s.split(',').map(t => t.split('-').map(horaAMin)).filter(([x, y]) => x < 1440 && x < y && y <= 2880) : []);
+const fusionarTurnos = t => { const m = []; t.sort((x, y) => x[0] - y[0]).forEach(([x, y]) => { const u = m[m.length - 1]; if (u && x <= u[1]) u[1] = Math.max(u[1], y); else m.push([x, y]); }); return m; };
+const aplicarHorario = () => {
+  const h = window.Z18Stock && window.Z18Stock.horario();
+  TURNOS.forEach((t, i) => { t.length = 0; t.push(...(h ? fusionarTurnos(turnosDeTexto(h.dias[Object.keys(DIA)[i]])) : TURNOS_BASE[i])); });
+  Object.keys(EXCEPCIONES).forEach(k => delete EXCEPCIONES[k]);
+  if (h) h.excepciones.forEach(x => { EXCEPCIONES[x.fecha] = fusionarTurnos(turnosDeTexto(x.turnos)); });
+  pintarEstadoLocal();
+};
+document.addEventListener('z18:horario', aplicarHorario);
+aplicarHorario();
