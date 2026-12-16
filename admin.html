@@ -24,6 +24,7 @@
 <symbol id="i-bell" viewBox="0 0 448 512"><path d="M224 0c-17.7 0-32 14.3-32 32l0 19.2C119 66 64 130.6 64 208l0 18.8c0 47-17.3 92.4-48.5 127.6l-7.4 8.3c-8.4 9.4-10.4 22.9-5.3 34.4S19.4 416 32 416l384 0c12.6 0 24-7.4 29.2-18.9s3.1-25-5.3-34.4l-7.4-8.3C401.3 319.2 384 273.9 384 226.8l0-18.8c0-77.4-55-142-128-156.8L256 32c0-17.7-14.3-32-32-32zm45.3 493.3c12-12 18.7-28.3 18.7-45.3l-64 0-64 0c0 17 6.7 33.3 18.7 45.3s28.3 18.7 45.3 18.7s33.3-6.7 45.3-18.7z"/></symbol>
 <symbol id="i-check" viewBox="0 0 448 512"><path d="M438.6 105.4c12.5 12.5 12.5 32.8 0 45.3l-256 256c-12.5 12.5-32.8 12.5-45.3 0l-128-128c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0L160 338.7 393.4 105.4c12.5-12.5 32.8-12.5 45.3 0z"/></symbol>
 <symbol id="i-circle-question" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 15.6a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6zm1.2-4.7v.7h-2.4v-1.2c0-1.2.7-1.8 1.5-2.3.5-.4.8-.6.8-1.1 0-.5-.4-.9-1.1-.9-.7 0-1.2.4-1.4 1.2l-2.2-.5C8.7 7.4 10 6.2 12 6.2c2 0 3.5 1.1 3.5 2.9 0 1.3-.8 2-1.7 2.6-.5.3-.6.6-.6 1.2z"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M11 3h2v9.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3zM5 19h14v2H5z"/></symbol>
 <symbol id="i-users" viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 13c-3.3 0-7 1.7-7 4.5V20h14v-2.5c0-2.8-3.7-4.5-7-4.5zm8.2.1c2.4.5 4.8 1.9 4.8 4.4V20h-4v-2.5c0-1.7-.7-3.2-1.8-4.4z"/></symbol>
 <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M3 17.3V21h3.7l10.9-10.9-3.7-3.7L3 17.3zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7L20.7 7z"/></symbol>
 <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5v4.6l3.7 2.2-.9 1.5L11 12.5V7z"/></symbol>
@@ -112,6 +113,7 @@
       <button type="button" class="btn" data-modo="nuevos" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><span>Nuevos</span></button>
       <button type="button" class="btn" data-modo="editar" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-pencil"/></svg><span>Editar</span></button>
       <button type="button" id="btnPersonal" class="btn" data-modo="personal" aria-pressed="false" hidden><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-users"/></svg><span>Personal</span></button>
+      <button type="button" class="btn" data-modo="respaldo" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><span>Respaldo</span></button>
       <button type="button" class="btn" data-modo="avisos" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span>Avisos</span></button>
       <button type="button" class="btn" data-modo="resumen" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-motorcycle"/></svg><span>Resumen</span></button>
       <button type="button" class="btn" data-modo="entrega" aria-pressed="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-location-dot"/></svg><span>Entrega</span></button>
@@ -167,6 +169,26 @@
     <summary>Cancelados <b id="cNcancelado">0</b></summary>
     <div id="lCancelado" class="lista"></div>
   </details>
+
+  <!-- ═══ Respaldo (Actualización 12) ═══ -->
+  <section id="panelRespaldo" class="stock nuevos" aria-labelledby="rpTitulo">
+    <div class="caja">
+      <h3 id="rpTitulo">Respaldo</h3>
+      <p class="suave chico">Baja una copia de lo que se configura desde el panel: stock, precios, productos nuevos y editados (con sus fotos), avisos, ofertas, entrega y horarios.</p>
+      <p class="suave chico">No incluye pedidos, códigos de puntos, cuentas de clientes ni el equipo. El archivo tiene la clave del mapa de «Entrega»: guardalo en un lugar privado.</p>
+      <button id="rpBajar" class="btn principal grande" type="button" disabled>Descargar respaldo</button>
+      <p id="rpUltimo" class="suave chico"></p>
+      <p id="rpEstado" class="suave chico" role="status"></p>
+    </div>
+    <div id="rpRestaurar" class="caja" hidden>
+      <h3>Restaurar un respaldo</h3>
+      <p class="suave chico">Elegí un archivo de respaldo. Lo que hay ahora se reemplaza por lo del archivo. Antes de hacerlo se baja solo una copia de lo actual, por las dudas. Lo que el archivo no trae no se toca.</p>
+      <input id="rpArchivo" type="file" accept=".json,application/json" aria-label="Archivo de respaldo">
+      <div id="rpResumen" class="rs-lista"></div>
+      <p id="rpError" class="error" role="alert"></p>
+      <button id="rpRestaurarBtn" class="btn peligro grande" type="button" disabled>Restaurar este respaldo</button>
+    </div>
+  </section>
 
   <!-- ═══ Personal (Actualización 11): solo lo ve el dueño ═══ -->
   <section id="panelPersonal" class="stock nuevos" aria-labelledby="peTitulo">

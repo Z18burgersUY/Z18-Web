@@ -292,6 +292,11 @@ body { background: radial-gradient(60rem 26rem at 10% -10%, rgba(255, 90, 20, .1
 #vTablero:not([data-modo="editar"]) #panelEditar { display: none; }
 #vTablero[data-modo="personal"] #pestanas, #vTablero[data-modo="personal"] #tablero, #vTablero[data-modo="personal"] #cancelados { display: none !important; }
 #vTablero:not([data-modo="personal"]) #panelPersonal { display: none; }
+#vTablero[data-modo="respaldo"] #pestanas, #vTablero[data-modo="respaldo"] #tablero, #vTablero[data-modo="respaldo"] #cancelados { display: none !important; }
+#vTablero:not([data-modo="respaldo"]) #panelRespaldo { display: none; }
+#rpRestaurar[hidden] { display: none; }
+#panelRespaldo input[type="file"] { width: 100%; box-sizing: border-box; }
+#rpResumen .rs-fila small { white-space: normal; }
 #btnPersonal[hidden] { display: none; }
 #spPedido { display: grid; gap: .5rem; margin: .75rem 0; }
 #spPedido input { min-height: 2.75rem; padding: .5rem .7rem; font: inherit; color: var(--texto); background: #0e1115; border: 1px solid var(--borde2); border-radius: 10px; }

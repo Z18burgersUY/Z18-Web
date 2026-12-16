@@ -391,6 +391,7 @@ let ticTac = 0;
 const iniciarTablero = () => {
   pararTablero();
   pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta(); escucharNuevos(); escucharAvisos(); escucharEntrega(); escucharHorario(); escucharEdiciones(); if (esDueno) { escucharPersonal(); $('btnPersonal').hidden = false; }
+  escucharRespaldo();
   const tic = () => { $('reloj').textContent = hhmm(Date.now()); actualizarEdades(); pintarLocal(); if (Date.now() - escuchaDesde > RENOVAR_ESCUCHA_MS) escuchar(); };
   tic(); ticTac = setInterval(tic, 15000);
   window.addEventListener('online', alVolverLaRed); window.addEventListener('offline', alPerderLaRed);
@@ -403,7 +404,7 @@ function pararTablero() {
   window.removeEventListener('online', alVolverLaRed); window.removeEventListener('offline', alPerderLaRed);
   pedidos.clear(); vistos.clear(); sinVer.clear(); enEspera.clear(); movidos.clear(); tarjetas.clear(); sembrado = false; reintentoN = 0;
   ESTADOS.forEach(k => $(COLUMNA[k]).replaceChildren());
-  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); pararResumen(); pararEntrega(); pararHorario(); pararEdiciones(); pararPersonal(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
+  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); pararResumen(); pararEntrega(); pararHorario(); pararEdiciones(); pararPersonal(); pararRespaldo(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
 }
 
 // ───────────────────────── 7) Códigos de Puntos Z ─────────────────────────
@@ -1341,6 +1342,10 @@ const AYUDA = [
     sirve: 'Sumás un producto a la carta (nombre, sección, precio, descripción y foto) sin esperar una actualización de la web.',
     pasos: ['Completá el nombre, elegí la sección y poné el precio.', 'Si querés, agregá una descripción y una foto (se recorta sola y se achica).', 'Tocá «Crear producto»: en aproximadamente 1 minuto aparece en la web.', 'En la lista de abajo podés editarlo, ocultarlo o borrarlo.'],
     ojo: 'El nombre no se puede cambiar después: para renombrar, borrá y creá de nuevo. Máximo 20 productos nuevos.' },
+  { modo: 'respaldo', icono: 'i-download', titulo: 'Respaldo', panel: 'panelRespaldo', breve: 'Bajar una copia de la configuración y restaurarla.',
+    sirve: 'Guarda en un archivo todo lo que se configura desde el panel (precios, productos nuevos con fotos, avisos, horarios…). Si algo se rompe o se borra por error, se puede volver a ese punto.',
+    pasos: ['Tocá «Descargar respaldo»: se baja un archivo con la fecha. Guardalo en un lugar privado (el celular, el correo, la computadora).', 'Hacelo de vez en cuando y antes de cambios grandes.', 'Para volver atrás (solo el dueño): elegí el archivo en «Restaurar», mirá el resumen y tocá «Restaurar este respaldo».'],
+    ojo: 'No incluye pedidos, códigos de puntos, cuentas de clientes ni el equipo. El archivo tiene la clave del mapa: no lo compartas. Al restaurar, lo actual se reemplaza (antes se baja una copia de lo que había).' },
   { modo: 'personal', icono: 'i-users', titulo: 'Personal', panel: 'panelPersonal', breve: 'Dar o sacar acceso al panel (solo el dueño).',
     sirve: 'Elegís quién del equipo puede entrar al panel, sin tocar Firebase. Esta pestaña la ve solo el dueño.',
     pasos: ['La persona entra a admin.html con su cuenta y toca «Pedir acceso» (escribe su nombre).', 'En «Pedidos de acceso» vas a verla: tocá «Aceptar» (o «Rechazar»).', 'Para sacar a alguien, tocá «Sacar» en «Equipo»: pierde el acceso enseguida.', 'Si no puede pedir acceso, agregala con su ID.'],
@@ -1399,6 +1404,117 @@ const armarAyuda = () => {
 };
 armarAyuda();
 $('modos').addEventListener('click', e => { const b = e.target.closest('button[data-modo="ayuda"]'); if (b) { try { localStorage.setItem('z18_ayuda_vista', '1'); } catch (x) {} b.classList.remove('sin-ver'); } });
+
+// ───────────────────────── Respaldo (Actualización 12) ─────────────────────────
+// Un archivo .json con los documentos de config/ que se manejan desde el panel + las fotos de productos. Los pedidos, códigos, clientes y el equipo NO se incluyen.
+const RP_DOCS = {
+  stock: ['agotados'], carta: ['precios', 'ocultos'], nuevos: ['productos'], avisos: ['avisos'], ofertas: ['ofertas'], ediciones: ['items'],
+  entrega: ['activo', 'proveedor', 'clave', 'lat', 'lng', 'baseMin', 'porPedidoMin', 'margenMin', 'maxKm'],
+  horario: ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom', 'excepciones']
+};
+const RP_FOTO = /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+$/, RP_ID = /^p[a-z0-9]{10}$/, RP_MAX = 15 * 1024 * 1024, RP_CLAVE = 'z18_respaldo_ultimo';
+let rpPendiente = null, rpOcupado = false, rpSeq = 0;
+const descargarArchivo = (nombre, texto, tipo) => {
+  const url = URL.createObjectURL(new Blob([texto], { type: tipo }));
+  const a = el('a', { href: url, download: nombre }); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+};
+const sello = ms => { const d = new Date(ms - UY_MS), p = n => String(n).padStart(2, '0'); return `${p(d.getUTCDate())}-${p(d.getUTCMonth() + 1)}-${d.getUTCFullYear()}-${p(d.getUTCHours())}${p(d.getUTCMinutes())}`; };
+async function leerRespaldo() {
+  const docs = {}, fotos = {};
+  for (const n of Object.keys(RP_DOCS)) {
+    const s = await conTiempo(fb.getDoc(fb.doc(fb.db, 'config', n)));
+    if (!s.exists()) continue;
+    const x = s.data() || {}, d = {};
+    RP_DOCS[n].forEach(k => { if (x[k] !== undefined) d[k] = x[k]; });
+    docs[n] = d;
+  }
+  const ids = new Set([...Object.keys((docs.nuevos || {}).productos || {}), ...Object.values((docs.ediciones || {}).items || {}).map(x => x && x.foto)].filter(id => RP_ID.test(id || '')));
+  for (const id of ids) {
+    const s = await conTiempo(fb.getDoc(fb.doc(fb.db, 'fotos_productos', id)));
+    const f = s.exists() && (s.data() || {}).foto;
+    if (typeof f === 'string' && RP_FOTO.test(f)) fotos[id] = f;
+  }
+  return { app: 'z18-respaldo', version: 1, creado: Date.now(), docs, fotos };
+}
+const bajarRespaldo = async prefijo => {
+  const r = await leerRespaldo();
+  descargarArchivo(`z18-${prefijo}-${sello(r.creado)}.json`, JSON.stringify(r, null, 1), 'application/json');
+  return r;
+};
+const pintarUltimoRespaldo = () => {
+  let t = 0; try { t = Number(localStorage.getItem(RP_CLAVE)) || 0; } catch (e) {}
+  $('rpUltimo').textContent = t ? `Último respaldo bajado desde este dispositivo: ${fechaUY(t)} ${horaUY(t)}.` : 'Todavía no bajaste ninguno desde este dispositivo.';
+};
+$('rpBajar').addEventListener('click', async () => {
+  if (!usuario || rpOcupado) return;
+  rpOcupado = true; $('rpBajar').disabled = true; $('rpEstado').textContent = 'Preparando el respaldo…';
+  try {
+    const r = await bajarRespaldo('respaldo');
+    try { localStorage.setItem(RP_CLAVE, String(r.creado)); } catch (e) {}
+    pintarUltimoRespaldo();
+    $('rpEstado').textContent = `Listo: ${Object.keys(r.docs).length} secciones y ${Object.keys(r.fotos).length} fotos. Revisá la carpeta de descargas.`;
+  } catch (e) {
+    console.error('[Z18 respaldo]', e);
+    $('rpEstado').textContent = e && e.code === 'permission-denied' ? 'Firebase no dejó leer los datos.' : 'No se pudo armar el respaldo. Revisá internet e intentá de nuevo.';
+  } finally { rpOcupado = false; $('rpBajar').disabled = !usuario; }
+});
+const contar = o => (o && typeof o === 'object' ? Object.keys(o).length : 0);
+const limpiarArchivoRp = () => { rpPendiente = null; rpSeq++; $('rpResumen').replaceChildren(); $('rpRestaurarBtn').disabled = true; $('rpArchivo').value = ''; };
+// Del archivo solo se aceptan las secciones y campos conocidos; lo demás se descarta. Firebase vuelve a validar cada dato con las reglas.
+const revisarRespaldo = txt => {
+  let r; try { r = JSON.parse(txt); } catch (e) { return { error: 'Ese archivo no parece un respaldo (no se pudo leer).' }; }
+  if (!r || r.app !== 'z18-respaldo' || r.version !== 1 || !r.docs || typeof r.docs !== 'object' || Array.isArray(r.docs)) return { error: 'Ese archivo no es un respaldo de Z18.' };
+  const docs = {};
+  Object.keys(RP_DOCS).forEach(n => {
+    const x = r.docs[n]; if (!x || typeof x !== 'object' || Array.isArray(x)) return;
+    const d = {}; RP_DOCS[n].forEach(k => { if (Object.prototype.hasOwnProperty.call(x, k) && x[k] !== undefined && x[k] !== null) d[k] = x[k]; });
+    docs[n] = d;
+  });
+  const fotos = {}; let descartadas = 0;
+  Object.entries(r.fotos && typeof r.fotos === 'object' ? r.fotos : {}).forEach(([id, f]) => { if (RP_ID.test(id) && typeof f === 'string' && f.length <= 200000 && RP_FOTO.test(f)) fotos[id] = f; else descartadas++; });
+  if (!Object.keys(docs).length) return { error: 'El respaldo está vacío.' };
+  return { docs, fotos, descartadas, creado: Number(r.creado) || 0 };
+};
+$('rpArchivo').addEventListener('change', async () => {
+  const f = $('rpArchivo').files[0]; rpPendiente = null; rpSeq++; const mia = rpSeq;
+  $('rpError').textContent = ''; $('rpResumen').replaceChildren(); $('rpRestaurarBtn').disabled = true;
+  if (!f) return;
+  if (f.size > RP_MAX) { $('rpError').textContent = 'El archivo es demasiado grande para ser un respaldo.'; return; }
+  let txt = ''; try { txt = await f.text(); } catch (e) { $('rpError').textContent = 'No se pudo leer el archivo.'; return; }
+  if (mia !== rpSeq) return;
+  const r = revisarRespaldo(txt);
+  if (r.error) { $('rpError').textContent = r.error; return; }
+  rpPendiente = r;
+  const d = r.docs, filas = [
+    ['Creado', r.creado ? `${fechaUY(r.creado)} ${horaUY(r.creado)}` : 'fecha desconocida'],
+    ['Productos nuevos', contar((d.nuevos || {}).productos)], ['Productos editados', contar((d.ediciones || {}).items)],
+    ['Precios cambiados', contar((d.carta || {}).precios)], ['Agotados', ((d.stock || {}).agotados || []).length || 0], ['Ocultos', ((d.carta || {}).ocultos || []).length || 0],
+    ['Avisos', contar((d.avisos || {}).avisos)], ['Ofertas', contar((d.ofertas || {}).ofertas)], ['Fotos', contar(r.fotos)],
+    ['Entrega', d.entrega ? 'sí' : 'no viene'], ['Horarios', d.horario ? 'sí' : 'no viene']];
+  $('rpResumen').replaceChildren(...filas.map(([t, v]) => el('div', { class: 'rs-fila' }, el('div', null, el('span', null, t), el('small', null, String(v))))), ...(r.descartadas ? [el('p', { class: 'suave chico' }, `Se ignoraron ${r.descartadas} fotos con formato no válido.`)] : []));
+  $('rpRestaurarBtn').disabled = !usuario || !esDueno || rpOcupado;
+});
+$('rpRestaurarBtn').addEventListener('click', async () => {
+  if (!usuario || !esDueno || !rpPendiente || rpOcupado) return;
+  if (!window.confirm('¿Restaurar este respaldo? Lo que hay ahora en esas secciones se reemplaza. Antes se baja una copia de lo actual.')) return;
+  const r = rpPendiente; rpOcupado = true; $('rpRestaurarBtn').disabled = true; $('rpError').textContent = ''; $('rpEstado').textContent = 'Bajando una copia de lo actual…';
+  try {
+    await bajarRespaldo('antes-de-restaurar');
+    $('rpEstado').textContent = 'Restaurando…';
+    for (const [id, foto] of Object.entries(r.fotos)) await conTiempo(fb.setDoc(fb.doc(fb.db, 'fotos_productos', id), { foto, ...firma() }));     // primero las fotos, para que la web no busque una que todavía no está
+    const lote = fb.writeBatch(fb.db);
+    Object.entries(r.docs).forEach(([n, d]) => lote.set(fb.doc(fb.db, 'config', n), { ...d, ...firma() }));
+    await conTiempo(lote.commit());
+    $('rpEstado').textContent = 'Respaldo restaurado. La web lo toma en alrededor de 1 minuto.'; avisar('Respaldo restaurado'); limpiarArchivoRp();
+  } catch (e) {
+    console.error('[Z18 respaldo]', e);
+    $('rpError').textContent = e && e.code === 'permission-denied' ? 'Firebase rechazó algún dato del archivo (o faltan reglas). Puede que se hayan restaurado solo las fotos: revisá el panel.' : e && e.code === 'timeout' ? 'Firebase no respondió. Revisá el panel antes de repetirlo.' : 'No se pudo restaurar. Revisá internet e intentá de nuevo.';
+    $('rpEstado').textContent = '';
+  } finally { rpOcupado = false; $('rpRestaurarBtn').disabled = !rpPendiente || !esDueno; }
+});
+function escucharRespaldo() { pararRespaldo(); $('rpBajar').disabled = false; $('rpRestaurar').hidden = !esDueno; pintarUltimoRespaldo(); }
+function pararRespaldo() { limpiarArchivoRp(); rpOcupado = false; $('rpBajar').disabled = true; $('rpRestaurar').hidden = true; $('rpEstado').textContent = ''; $('rpError').textContent = ''; }
 
 // ───────────────────────── Personal (Actualización 11) ─────────────────────────
 // staff/{uid} = { rol: 'dueno' | 'personal', nombre, email, creadoEn, creadoPor } · solicitudes_staff/{uid} = { email, nombre, creadoEn }.
