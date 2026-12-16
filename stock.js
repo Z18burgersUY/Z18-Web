@@ -218,7 +218,39 @@
     + '.menu-card.z18-sin-stock .photo img{filter:grayscale(1);opacity:.5}';
   document.head.appendChild(css);
 
-  const agotado = nombre => agotados.has(nombre);
+  // ── Actualización 13: stock por ingredientes (config/ingredientes = { items: { id: { nombre, agotado, productos: [nombres] } } }) ──
+  // Si un ingrediente está agotado, todos los productos que lo usan quedan agotados, además de los marcados a mano.
+  const URL_ING = URL_STOCK.replace('/config/stock?', '/config/ingredientes?'), CLAVE_ING = 'z18_ingredientes';
+  let sinIng = new Map(), pidiendoIng = null;                         // nombre de producto → [ingredientes que faltan]
+  const armarSinIng = lista => {
+    const m = new Map();
+    (Array.isArray(lista) ? lista : []).forEach(x => {
+      if (!x || typeof x.nombre !== 'string' || !Array.isArray(x.productos)) return;
+      x.productos.filter(p => typeof p === 'string' && p.length <= 80).slice(0, 80).forEach(p => m.set(p, [...(m.get(p) || []), x.nombre]));
+    });
+    return m;
+  };
+  try { sinIng = armarSinIng(JSON.parse(localStorage.getItem(CLAVE_ING))); } catch (e) {}
+  const actualizarIng = () => pidiendoIng || (pidiendoIng = fetch(URL_ING, { cache: 'no-store' })
+    .then(async r => {
+      let lista = [];
+      if (r.status !== 404) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const items = ((((await r.json()).fields || {}).items || {}).mapValue || {}).fields || {};
+        lista = Object.values(items).map(v => (v.mapValue || {}).fields || {}).filter(f => (f.agotado || {}).booleanValue === true)
+          .map(f => ({ nombre: (f.nombre || {}).stringValue || '', productos: ((((f.productos || {}).arrayValue || {}).values) || []).map(p => p.stringValue) }))
+          .filter(x => x.nombre);
+      }
+      const nuevo = armarSinIng(lista);
+      if (JSON.stringify([...nuevo]) === JSON.stringify([...sinIng])) return;
+      sinIng = nuevo;
+      try { localStorage.setItem(CLAVE_ING, JSON.stringify(lista)); } catch (e) {}
+      pintar();
+      document.dispatchEvent(new CustomEvent('z18:stock'));
+    })
+    .catch(e => console.warn('[Z18 ingredientes] No se pudieron leer:', e.message))        // si falla, queda lo último que se sabía
+    .finally(() => { pidiendoIng = null; }));
+  const agotado = nombre => agotados.has(nombre) || sinIng.has(nombre);
 
   const pintarBoton = b => {
     let nombre; try { nombre = decodeURIComponent(b.dataset.add); } catch (e) { return; }
@@ -271,7 +303,7 @@
     .catch(e => console.warn('[Z18 stock] No se pudo leer el stock:', e.message))
     .finally(() => { pidiendo = null; }));
 
-  const actualizar = () => Promise.all([actualizarStock(), actualizarLocal(), actualizarCarta(), actualizarNuevos(), listaAvisos.actualizar(), listaOfertas.actualizar(), actualizarHorario(), actualizarEdic()]);
+  const actualizar = () => Promise.all([actualizarStock(), actualizarLocal(), actualizarCarta(), actualizarNuevos(), listaAvisos.actualizar(), listaOfertas.actualizar(), actualizarHorario(), actualizarEdic(), actualizarIng()]);
 
   window.Z18Stock = { agotado, actualizar, pintar, modoLocal, carta: () => carta, config: leerConfig, horario: () => horario,
                      ediciones: () => ediciones.map(x => ({ ...x, foto: x.foto && fotos[x.foto] ? fotos[x.foto].foto : '' })),

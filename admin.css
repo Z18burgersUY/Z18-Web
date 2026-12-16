@@ -294,6 +294,15 @@ body { background: radial-gradient(60rem 26rem at 10% -10%, rgba(255, 90, 20, .1
 #vTablero:not([data-modo="personal"]) #panelPersonal { display: none; }
 #vTablero[data-modo="respaldo"] #pestanas, #vTablero[data-modo="respaldo"] #tablero, #vTablero[data-modo="respaldo"] #cancelados { display: none !important; }
 #vTablero:not([data-modo="respaldo"]) #panelRespaldo { display: none; }
+#vTablero[data-modo="ingredientes"] #pestanas, #vTablero[data-modo="ingredientes"] #tablero, #vTablero[data-modo="ingredientes"] #cancelados { display: none !important; }
+#vTablero:not([data-modo="ingredientes"]) #panelIngredientes { display: none; }
+.ig-cab { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.ig-cab h3 { margin: 0; }
+.ig-prod { display: grid; gap: .15rem; margin: .4rem 0; }
+.ig-prod label { display: flex; align-items: center; gap: .55rem; min-height: 2.4rem; }
+.ig-prod input { width: 1.2rem; height: 1.2rem; accent-color: var(--naranja); }
+.ig-acciones { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; }
+details.ig-det > summary { cursor: pointer; min-height: 2.5rem; display: flex; align-items: center; color: var(--texto); }
 #rpRestaurar[hidden] { display: none; }
 #panelRespaldo input[type="file"] { width: 100%; box-sizing: border-box; }
 #rpResumen .rs-fila small { white-space: normal; }

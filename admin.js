@@ -391,7 +391,7 @@ let ticTac = 0;
 const iniciarTablero = () => {
   pararTablero();
   pintarRed('conectando'); escuchar(); escucharStock(); escucharLocal(); escucharCarta(); escucharNuevos(); escucharAvisos(); escucharEntrega(); escucharHorario(); escucharEdiciones(); if (esDueno) { escucharPersonal(); $('btnPersonal').hidden = false; }
-  escucharRespaldo();
+  escucharRespaldo(); escucharIngredientes();
   const tic = () => { $('reloj').textContent = hhmm(Date.now()); actualizarEdades(); pintarLocal(); if (Date.now() - escuchaDesde > RENOVAR_ESCUCHA_MS) escuchar(); };
   tic(); ticTac = setInterval(tic, 15000);
   window.addEventListener('online', alVolverLaRed); window.addEventListener('offline', alPerderLaRed);
@@ -404,7 +404,7 @@ function pararTablero() {
   window.removeEventListener('online', alVolverLaRed); window.removeEventListener('offline', alPerderLaRed);
   pedidos.clear(); vistos.clear(); sinVer.clear(); enEspera.clear(); movidos.clear(); tarjetas.clear(); sembrado = false; reintentoN = 0;
   ESTADOS.forEach(k => $(COLUMNA[k]).replaceChildren());
-  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); pararResumen(); pararEntrega(); pararHorario(); pararEdiciones(); pararPersonal(); pararRespaldo(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
+  pararStock(); pararLocal(); pararCarta(); pararNuevos(); pararAvisos(); pararResumen(); pararEntrega(); pararHorario(); pararEdiciones(); pararPersonal(); pararRespaldo(); pararIngredientes(); limpiarCodigos(); alertar(); document.title = 'Cocina · Z18';
 }
 
 // ───────────────────────── 7) Códigos de Puntos Z ─────────────────────────
@@ -657,9 +657,9 @@ const refStock = () => fb.doc(fb.db, 'config', 'stock');
 const botonesStock = new Map();
 const pintarStock = () => {
   botonesStock.forEach((b, nombre) => {
-    const sin = stockAgotados.has(nombre);
-    b.setAttribute('aria-pressed', String(sin));
-    b.lastElementChild.textContent = sin ? 'Agotado' : 'Hay';
+    const sin = stockAgotados.has(nombre), falta = ingredientesQueFaltan(nombre);
+    b.setAttribute('aria-pressed', String(sin || falta.length > 0));
+    b.lastElementChild.textContent = sin ? 'Agotado' : falta.length ? `Sin ${falta.join(', ')}` : 'Hay';
   });
 };
 const armarStock = () => {
@@ -1000,7 +1000,7 @@ const escucharNuevos = () => {
   $('nvEstado').textContent = 'Cargando…';
   nuevosBaja = fb.onSnapshot(refNuevos(), { includeMetadataChanges: true }, snap => {
     nuevos = (snap.exists() && snap.data().productos) || {}; nuevosListos = true;
-    pintarNuevos(); puedeGuardar();
+    pintarNuevos(); puedeGuardar(); pintarIng();
     const n = Object.keys(nuevos).length;
     $('nvEstado').textContent = snap.metadata.hasPendingWrites ? 'Guardando… (todavía no llegó a la web)'
       : snap.metadata.fromCache ? 'Sin conexión: puede no estar al día.' : n ? `${n} de ${MAX_NUEVOS}` : 'Todavía no creaste ninguno.';
@@ -1342,6 +1342,10 @@ const AYUDA = [
     sirve: 'Sumás un producto a la carta (nombre, sección, precio, descripción y foto) sin esperar una actualización de la web.',
     pasos: ['Completá el nombre, elegí la sección y poné el precio.', 'Si querés, agregá una descripción y una foto (se recorta sola y se achica).', 'Tocá «Crear producto»: en aproximadamente 1 minuto aparece en la web.', 'En la lista de abajo podés editarlo, ocultarlo o borrarlo.'],
     ojo: 'El nombre no se puede cambiar después: para renombrar, borrá y creá de nuevo. Máximo 20 productos nuevos.' },
+  { modo: 'ingredientes', icono: 'i-box', titulo: 'Ingredientes', panel: 'panelIngredientes', breve: 'Que se apaguen solos los productos cuando se acaba un ingrediente.',
+    sirve: 'En vez de marcar de a uno los productos, marcás que se acabó el pan (o la carne, el cheddar…) y todos los productos que lo usan quedan agotados en la web.',
+    pasos: ['Creá el ingrediente (ej: «Pan de hamburguesa»).', 'Abrí «Productos que lo usan», tildá los que lo llevan y tocá «Guardar productos».', 'Cuando se acaba, tocá el botón del ingrediente para pasarlo a «Agotado». Cuando llega mercadería, volvé a tocarlo.', 'En «Stock» vas a ver esos productos como «Sin pan», por ejemplo.'],
+    ojo: 'Un producto sigue agotado mientras falte cualquiera de sus ingredientes, o si está marcado a mano en «Stock». Los combos hay que tildarlos en cada ingrediente que llevan.' },
   { modo: 'respaldo', icono: 'i-download', titulo: 'Respaldo', panel: 'panelRespaldo', breve: 'Bajar una copia de la configuración y restaurarla.',
     sirve: 'Guarda en un archivo todo lo que se configura desde el panel (precios, productos nuevos con fotos, avisos, horarios…). Si algo se rompe o se borra por error, se puede volver a ese punto.',
     pasos: ['Tocá «Descargar respaldo»: se baja un archivo con la fecha. Guardalo en un lugar privado (el celular, el correo, la computadora).', 'Hacelo de vez en cuando y antes de cambios grandes.', 'Para volver atrás (solo el dueño): elegí el archivo en «Restaurar», mirá el resumen y tocá «Restaurar este respaldo».'],
@@ -1405,10 +1409,83 @@ const armarAyuda = () => {
 armarAyuda();
 $('modos').addEventListener('click', e => { const b = e.target.closest('button[data-modo="ayuda"]'); if (b) { try { localStorage.setItem('z18_ayuda_vista', '1'); } catch (x) {} b.classList.remove('sin-ver'); } });
 
+// ───────────────────────── Ingredientes (Actualización 13) ─────────────────────────
+// config/ingredientes = { items: { id: { nombre, agotado, productos: [nombres], creado } } }. Un producto está agotado si falta cualquiera de sus ingredientes.
+const MAX_ING = 30;
+let ingr = {}, ingrBaja = null, ingrListo = false, igOcupado = false;
+const igAbiertos = new Set(), igBorradores = new Map();
+const refIng = () => fb.doc(fb.db, 'config', 'ingredientes');
+const errorIng = e => (e && e.code === 'permission-denied'
+  ? 'Firebase no lo permitió. Falta publicar las reglas de «Ingredientes» en Firebase → Firestore → Reglas.'
+  : 'No se pudo conectar. Revisá internet e intentá de nuevo.');
+const ingredientesQueFaltan = nombre => Object.values(ingr).filter(x => x && x.agotado === true && Array.isArray(x.productos) && x.productos.includes(nombre)).map(x => x.nombre);
+const productosElegibles = () => [...CARTA_STOCK.map(([g, n]) => [g, n]), ['Productos nuevos', Object.values(nuevos || {}).map(x => x && x.nombre).filter(Boolean).sort()]].filter(([, n]) => n.length);
+async function operarIng(tarea) {
+  if (!usuario || !ingrListo || igOcupado) return false;
+  igOcupado = true; $('igError').textContent = ''; pintarIng();
+  try { await conTiempo(tarea()); return true; }
+  catch (e) { console.error('[Z18 ingredientes]', e); $('igError').textContent = e && e.code === 'timeout' ? 'Firebase no respondió. Revisá el panel antes de repetirlo.' : errorIng(e); return false; }
+  finally { igOcupado = false; pintarIng(); }
+}
+const guardarIng = (id, campos) => fb.setDoc(refIng(), { items: { [id]: campos }, ...firma() }, { merge: true });
+function pintarIng() {
+  $('igAgregar').disabled = !ingrListo || igOcupado;
+  if (!$('igLista')) return;
+  const ids = Object.keys(ingr).sort((a, b) => ((ingr[a].nombre || '') < (ingr[b].nombre || '') ? -1 : 1));
+  $('igLista').replaceChildren(...(ids.length ? ids.map(id => {
+    const x = ingr[id], propios = new Set(Array.isArray(x.productos) ? x.productos : []), borrador = igBorradores.get(id) || new Set(propios);
+    const marcas = new Map(), cambiado = () => borrador.size !== propios.size || [...borrador].some(n => !propios.has(n));
+    const guardar = el('button', { type: 'button', class: 'btn chico principal', disabled: igOcupado || !cambiado(), onclick: async () => {
+      if (await operarIng(() => guardarIng(id, { productos: [...borrador].sort().slice(0, 80) }))) { igBorradores.delete(id); avisar('Productos guardados'); }
+    } }, 'Guardar productos');
+    const grupos = productosElegibles().map(([g, nombres]) => el('div', { class: 'ig-prod' }, el('strong', { class: 'suave chico' }, g), ...nombres.map(n => {
+      const c = el('input', { type: 'checkbox', checked: borrador.has(n), onchange: () => { if (c.checked) borrador.add(n); else borrador.delete(n); igBorradores.set(id, borrador); guardar.disabled = igOcupado || !cambiado(); resumen.textContent = `Productos que lo usan (${borrador.size})`; } });
+      marcas.set(n, c); return el('label', null, c, n);
+    })));
+    const resumen = el('span', null, `Productos que lo usan (${borrador.size})`);
+    const det = el('details', { class: 'ig-det', open: igAbiertos.has(id), ontoggle: () => { if (det.open) igAbiertos.add(id); else igAbiertos.delete(id); } }, el('summary', null, resumen), ...grupos,
+      el('div', { class: 'ig-acciones' }, guardar));
+    return el('section', { class: 'caja', dataset: { ing: id } },
+      el('div', { class: 'ig-cab' }, el('h3', null, x.nombre || 'Sin nombre'),
+        el('button', { type: 'button', class: 'st-item', 'aria-pressed': String(x.agotado === true), disabled: igOcupado, onclick: () => operarIng(() => guardarIng(id, { agotado: x.agotado !== true })) },
+          el('span', null, 'Ahora'), el('b', null, x.agotado === true ? 'Agotado' : 'Hay'))),
+      det,
+      el('div', { class: 'ig-acciones' }, el('button', { type: 'button', class: 'btn chico peligro', disabled: igOcupado, onclick: async () => {
+        if (!window.confirm(`¿Borrar el ingrediente «${x.nombre}»? Los productos que lo usaban dejan de depender de él.`)) return;
+        if (await operarIng(() => fb.setDoc(refIng(), { items: { [id]: fb.deleteField() }, ...firma() }, { merge: true }))) { igBorradores.delete(id); igAbiertos.delete(id); avisar('Ingrediente borrado'); }
+      } }, 'Borrar ingrediente')));
+  }) : [el('p', { class: 'suave chico' }, ingrListo ? 'Todavía no creaste ingredientes.' : 'Cargando…')]));
+  pintarStock();
+}
+$('formIng').addEventListener('submit', async e => {
+  e.preventDefault();
+  const nombre = $('igNombre').value.replace(/\s+/g, ' ').trim();
+  const error = !NOMBRE_OK.test(nombre) || nombre.length > 30 ? 'Usá entre 2 y 30 letras, números o signos comunes.'
+    : Object.values(ingr).some(x => (x.nombre || '').toLowerCase() === nombre.toLowerCase()) ? 'Ya existe un ingrediente con ese nombre.'
+    : Object.keys(ingr).length >= MAX_ING ? `Llegaste al máximo de ${MAX_ING} ingredientes.` : '';
+  $('igError').textContent = error;
+  if (error) return;
+  if (await operarIng(() => guardarIng(idDe('i'), { nombre, agotado: false, productos: [], creado: Date.now() }))) { $('igNombre').value = ''; avisar('Ingrediente agregado'); }
+});
+function escucharIngredientes() {
+  pararIngredientes();
+  $('igEstado').textContent = 'Cargando…';
+  ingrBaja = fb.onSnapshot(refIng(), { includeMetadataChanges: true }, snap => {
+    ingr = (snap.exists() && snap.data().items) || {}; ingrListo = true;
+    $('igEstado').textContent = snap.metadata.hasPendingWrites ? 'Guardando… (todavía no llegó a la web)' : snap.metadata.fromCache ? 'Sin conexión: puede no estar al día.' : '';
+    pintarIng();
+  }, e => { console.error('[Z18 ingredientes]', e); $('igEstado').textContent = errorIng(e); });
+}
+function pararIngredientes() {
+  if (ingrBaja) { ingrBaja(); ingrBaja = null; }
+  ingr = {}; ingrListo = false; igOcupado = false; igBorradores.clear(); igAbiertos.clear();
+  $('igNombre').value = ''; $('igError').textContent = ''; $('igEstado').textContent = ''; pintarIng();
+}
+
 // ───────────────────────── Respaldo (Actualización 12) ─────────────────────────
 // Un archivo .json con los documentos de config/ que se manejan desde el panel + las fotos de productos. Los pedidos, códigos, clientes y el equipo NO se incluyen.
 const RP_DOCS = {
-  stock: ['agotados'], carta: ['precios', 'ocultos'], nuevos: ['productos'], avisos: ['avisos'], ofertas: ['ofertas'], ediciones: ['items'],
+  stock: ['agotados'], ingredientes: ['items'], carta: ['precios', 'ocultos'], nuevos: ['productos'], avisos: ['avisos'], ofertas: ['ofertas'], ediciones: ['items'],
   entrega: ['activo', 'proveedor', 'clave', 'lat', 'lng', 'baseMin', 'porPedidoMin', 'margenMin', 'maxKm'],
   horario: ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom', 'excepciones']
 };
