@@ -487,9 +487,20 @@ const copiar = async (texto, aviso) => {
 const verModo = m => {
   $('vTablero').dataset.modo = m;
   if (m === 'resumen') cargarResumen();
-  document.querySelectorAll('#modos button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.modo === m)));
+  if (m === 'inicio') pintarInicio();
+  document.querySelectorAll('#modos button[data-modo]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.modo === m)));
+  const oculto = $('masMenu').querySelector(`[data-modo="${m}"]`);          // la sección elegida está dentro de «Más»: el botón muestra su nombre
+  $('modos').classList.toggle('hay-seccion', !!oculto);
+  $('masTexto').textContent = oculto ? oculto.textContent.trim() : 'Más';
+  abrirMas(false);
 };
-$('modos').addEventListener('click', e => { const b = e.target.closest('button[data-modo]'); if (b) verModo(b.dataset.modo); });
+const abrirMas = si => { $('masMenu').hidden = !si; $('btnMas').setAttribute('aria-expanded', String(si)); };
+$('modos').addEventListener('click', e => {
+  if (e.target.closest('#btnMas')) { abrirMas($('masMenu').hidden); return; }
+  const b = e.target.closest('button[data-modo]'); if (b) verModo(b.dataset.modo);
+});
+document.addEventListener('click', e => { if (!$('masMenu').hidden && !e.target.closest('#modos')) abrirMas(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('masMenu').hidden) { abrirMas(false); $('btnMas').focus(); } });
 
 // ── Filas de código (las usan «Creados ahora», «Buscar» y «Sin usar») ──
 const botonAnular = codigo => {                      // dos toques, como «Cancelar» en los pedidos: el primero arma el botón y el segundo anula
@@ -1314,62 +1325,36 @@ const icono = id => {
   return s;
 };
 const AYUDA = [
-  { modo: 'pedidos', icono: 'i-utensils', titulo: 'Pedidos', panel: null, breve: 'Ver en vivo los pedidos de la web y avanzarlos hasta la entrega.',
-    sirve: 'Es la pantalla de la cocina: cada pedido que un cliente manda desde la web aparece solo, con lo que pidió, su dirección y sus notas.',
-    pasos: ['Cuando llega un pedido nuevo suena una alerta y la tarjeta parpadea en «Pendiente».', 'Tocá el botón grande de la tarjeta para pasarlo a «En preparación», después a «Listo / En camino» y por último a «Entregado».', 'Con el botón de WhatsApp le escribís al cliente para avisarle o confirmar algo.', 'Para cancelar un pedido hay que tocar el botón dos veces, así no se cancela sin querer.'],
-    ojo: 'Cambiar el estado no le manda ningún mensaje al cliente: si querés avisarle, usá el botón de WhatsApp. Dejá este panel abierto mientras el local trabaja y tocá «Activar sonido» al entrar.' },
-  { modo: 'codigos', icono: 'i-ticket', titulo: 'Códigos', panel: 'panelCodigos', breve: 'Crear y controlar los códigos de Puntos Z.',
-    sirve: 'Los clientes suman Puntos Z escribiendo un código en la web. Desde acá los creás, los buscás y los anulás.',
-    pasos: ['Elegí el tipo de código y cuántos puntos da.', 'Tocá para crearlo y copiá el código que aparece.', 'Mandáselo al cliente por WhatsApp: cada código sirve una sola vez.', 'Con «Buscar» ves si un código ya se usó, y podés anularlo si te equivocaste.'],
-    ojo: 'Un código anulado o ya usado no se puede volver a usar. Revisá bien los puntos antes de crearlo.' },
-  { modo: 'stock', icono: 'i-utensils', titulo: 'Stock', panel: 'panelStock', breve: 'Marcar como agotado lo que se terminó.',
-    sirve: 'Si te quedás sin algo, lo marcás agotado y los clientes ya no pueden agregarlo al pedido.',
-    pasos: ['Buscá el producto en la lista (los que creaste en «Nuevos» están arriba).', 'Tocalo: pasa a «NO DISPONIBLE» y en la web aparece como «Agotado».', 'Cuando vuelva a haber, tocalo de nuevo para habilitarlo.'],
-    ojo: 'El cambio llega a la web en aproximadamente 1 minuto. Si un cliente ya lo tenía en el carrito, la web se lo avisa.' },
-  { modo: 'local', icono: 'i-store', titulo: 'Local', panel: 'panelLocal', breve: 'Abrir o cerrar el local a mano.',
-    sirve: 'Por defecto la web abre y cierra sola según tus horarios. Acá podés cambiarlo a mano, por ejemplo si cerrás antes o abrís un día especial.',
-    pasos: ['«Automático»: sigue los horarios de siempre.', '«Abierto»: la web toma pedidos aunque sea fuera de horario.', '«Cerrado»: la web no deja enviar pedidos.'],
-    ojo: 'El cambio manual vuelve solo a «Automático» al día siguiente (a las 6:00 de la mañana).' },
-  { modo: 'horarios', icono: 'i-clock', titulo: 'Horarios', panel: 'panelHorarios', breve: 'Cambiar los días y horas en que abrís.',
-    sirve: 'La web dice «Abierto» o «Cerrado» según este horario. Acá lo cambiás sin tocar código, y podés marcar días especiales (feriados).',
-    pasos: ['Tildá los días en que abrís y poné desde y hasta qué hora. Si cerrás de madrugada, poné esa hora (20:00 a 02:00).', 'Si en un día abrís dos veces (mediodía y noche), completá también el segundo turno.', 'Tocá «Guardar horario»: en aproximadamente 1 minuto lo ve la web.', 'Para un feriado, usá «Día especial»: elegí la fecha y si cerrás o abrís en otro horario.'],
-    ojo: 'No cambia «Nuestros horarios» del pie de la web ni lo que ve Google: eso sigue como está escrito en la página. Para cerrar a último momento usá «Local».' },
-  { modo: 'precios', icono: 'i-ticket', titulo: 'Precios', panel: 'panelPrecios', breve: 'Cambiar precios y ocultar productos de la carta.',
-    sirve: 'Cambiás el precio de cualquier producto de la carta o lo escondés de la web sin tocar código.',
-    pasos: ['Buscá el producto y escribí el precio nuevo.', 'Tocá para guardar y confirmá el cambio.', 'Con el botón del ojo ocultás el producto; tocalo otra vez para mostrarlo.'],
-    ojo: 'Los productos creados en «Nuevos» se editan allá, no acá. Los precios nuevos también se ven en el carrito de quien ya estaba mirando la web.' },
-  { modo: 'nuevos', icono: 'i-star', titulo: 'Nuevos', panel: 'panelNuevos', breve: 'Crear productos nuevos con foto.',
-    sirve: 'Sumás un producto a la carta (nombre, sección, precio, descripción y foto) sin esperar una actualización de la web.',
-    pasos: ['Completá el nombre, elegí la sección y poné el precio.', 'Si querés, agregá una descripción y una foto (se recorta sola y se achica).', 'Tocá «Crear producto»: en aproximadamente 1 minuto aparece en la web.', 'En la lista de abajo podés editarlo, ocultarlo o borrarlo.'],
-    ojo: 'El nombre no se puede cambiar después: para renombrar, borrá y creá de nuevo. Máximo 20 productos nuevos.' },
-  { modo: 'ingredientes', icono: 'i-box', titulo: 'Ingredientes', panel: 'panelIngredientes', breve: 'Que se apaguen solos los productos cuando se acaba un ingrediente.',
-    sirve: 'En vez de marcar de a uno los productos, marcás que se acabó el pan (o la carne, el cheddar…) y todos los productos que lo usan quedan agotados en la web.',
-    pasos: ['Creá el ingrediente (ej: «Pan de hamburguesa»).', 'Abrí «Productos que lo usan», tildá los que lo llevan y tocá «Guardar productos».', 'Cuando se acaba, tocá el botón del ingrediente para pasarlo a «Agotado». Cuando llega mercadería, volvé a tocarlo.', 'En «Stock» vas a ver esos productos como «Sin pan», por ejemplo.'],
-    ojo: 'Un producto sigue agotado mientras falte cualquiera de sus ingredientes, o si está marcado a mano en «Stock». Los combos hay que tildarlos en cada ingrediente que llevan.' },
-  { modo: 'respaldo', icono: 'i-download', titulo: 'Respaldo', panel: 'panelRespaldo', breve: 'Bajar una copia de la configuración y restaurarla.',
-    sirve: 'Guarda en un archivo todo lo que se configura desde el panel (precios, productos nuevos con fotos, avisos, horarios…). Si algo se rompe o se borra por error, se puede volver a ese punto.',
-    pasos: ['Tocá «Descargar respaldo»: se baja un archivo con la fecha. Guardalo en un lugar privado (el celular, el correo, la computadora).', 'Hacelo de vez en cuando y antes de cambios grandes.', 'Para volver atrás (solo el dueño): elegí el archivo en «Restaurar», mirá el resumen y tocá «Restaurar este respaldo».'],
-    ojo: 'No incluye pedidos, códigos de puntos, cuentas de clientes ni el equipo. El archivo tiene la clave del mapa: no lo compartas. Al restaurar, lo actual se reemplaza (antes se baja una copia de lo que había).' },
-  { modo: 'personal', icono: 'i-users', titulo: 'Personal', panel: 'panelPersonal', breve: 'Dar o sacar acceso al panel (solo el dueño).',
-    sirve: 'Elegís quién del equipo puede entrar al panel, sin tocar Firebase. Esta pestaña la ve solo el dueño.',
-    pasos: ['La persona entra a admin.html con su cuenta y toca «Pedir acceso» (escribe su nombre).', 'En «Pedidos de acceso» vas a verla: tocá «Aceptar» (o «Rechazar»).', 'Para sacar a alguien, tocá «Sacar» en «Equipo»: pierde el acceso enseguida.', 'Si no puede pedir acceso, agregala con su ID.'],
-    ojo: 'Todos los del equipo ven los pedidos y pueden cambiar precios, stock y el resto. Solo vos (el dueño) manejás el equipo. No te podés sacar a vos.' },
-  { modo: 'editar', icono: 'i-pencil', titulo: 'Editar', panel: 'panelEditar', breve: 'Cambiar el nombre visible, la descripción o la foto de un producto.',
-    sirve: 'Los productos que ya estaban en la carta se pueden retocar sin esperar una actualización de la web: otra foto, otra descripción, otro nombre en la tarjeta.',
-    pasos: ['Tocá «Editar» en el producto.', 'Cambiá el nombre, la descripción o elegí una foto nueva (se recorta y se achica sola). Lo que dejes vacío queda como siempre.', 'Tocá «Guardar cambios»: en aproximadamente 1 minuto lo ve la web.', '«Volver al original» borra todos los cambios de ese producto.'],
-    ojo: 'El nombre que usan el carrito, el stock y los pedidos no cambia: solo se ve distinto en la tarjeta del menú. Los productos de «Nuevos» se editan allá.' },
-  { modo: 'avisos', icono: 'i-bell', titulo: 'Avisos', panel: 'panelAvisos', breve: 'Avisos para los clientes y ofertas con fecha de fin.',
-    sirve: 'Un aviso sale en una franja arriba de la web y en la campanita (por ejemplo «hoy el delivery demora más»). Una oferta baja el precio de un producto y muestra el anterior tachado.',
-    pasos: ['Aviso: escribí el título y, si querés, el texto y hasta cuándo dura. Tocá «Publicar aviso».', 'Oferta: elegí el producto, el precio en oferta y cuándo termina. Tocá «Activar oferta».', 'Para sacar algo antes de tiempo, tocá «Apagar» en la lista.'],
-    ojo: 'Lo vencido se apaga solo. La oferta tiene que ser menor al precio actual y un producto puede tener una sola oferta a la vez.' },
-  { modo: 'resumen', icono: 'i-motorcycle', titulo: 'Resumen', panel: 'panelResumen', breve: 'Ver cuánto se vendió.',
-    sirve: 'Te muestra ventas, cantidad de pedidos, pedido promedio, lo más pedido (por cantidad o por plata) y las ventas por hora o por día. Al final arma el cierre del día y deja bajar los datos para Excel.',
-    pasos: ['Elegí el período: Hoy, Ayer, 7 días o 30 días.', 'Mirá los números de arriba y las listas de abajo.', 'Para cerrar el día: elegí «Hoy», mirá el texto de «Cierre y descargas» y tocá «Copiar» o «Enviar por WhatsApp».', 'Los botones CSV bajan un archivo que se abre en Excel.', 'Tocá «Actualizar» para traer los pedidos más nuevos.'],
-    ojo: 'La plata por producto es aproximada (usa los precios de hoy). Cuenta los pedidos hechos desde la web, incluso los que todavía no se entregaron, y no cuenta los cancelados. No incluye lo vendido en el local sin pasar por la web.' },
-  { modo: 'entrega', icono: 'i-location-dot', titulo: 'Entrega', panel: 'panelEntrega', breve: 'Tiempo estimado de entrega en la web.',
-    sirve: 'Cuando el cliente escribe su dirección, la web calcula cuánto tarda el viaje y le suma la demora de la cocina para decirle un tiempo aproximado.',
-    pasos: ['Elegí con qué se calcula (OpenRouteService es gratis) y pegá tu clave.', 'Poné la latitud y longitud del local y los minutos de cocina.', 'Tildá «Mostrar el tiempo estimado en la web» y tocá «Guardar».'],
-    ojo: 'La demora de la cocina se publica mientras este panel esté abierto. Si algo falla, el cliente puede pedir igual: nunca se bloquea el pedido.' }
+  { modo: 'inicio', icono: 'i-home', titulo: 'Inicio', panel: null, breve: 'Cómo viene el turno, de un vistazo.',
+    pasos: ['Arriba: si la web está abierta o cerrada.', 'En el medio: pedidos, ventas y agotados.', 'Abajo: lo que conviene revisar. Tocá y te lleva.'] },
+  { modo: 'pedidos', icono: 'i-utensils', titulo: 'Pedidos', panel: null, breve: 'Los pedidos de la web llegan solos.',
+    pasos: ['Tocá «Activar sonido» al entrar.', 'Llega un pedido: tocá el botón para pasarlo a preparación, listo y entregado.', 'Para avisar al cliente, usá WhatsApp.'], ojo: 'Cambiar el estado no le avisa al cliente.' },
+  { modo: 'stock', icono: 'i-utensils', titulo: 'Stock', panel: 'panelStock', breve: 'Marcar lo que se acabó.',
+    pasos: ['Tocá el producto: pasa a «Agotado».', 'Tocalo otra vez cuando vuelve a haber.'] },
+  { modo: 'local', icono: 'i-store', titulo: 'Local', panel: 'panelLocal', breve: 'Abrir o cerrar la web ya.',
+    pasos: ['Elegí «Abierto», «Cerrado» o «Automático».', '«Automático» sigue tus horarios.'], ojo: 'El cambio a mano se borra solo a las 6:00.' },
+  { modo: 'precios', icono: 'i-ticket', titulo: 'Precios', panel: 'panelPrecios', breve: 'Cambiar precios u ocultar productos.',
+    pasos: ['Escribí el precio nuevo y guardá.', 'Para sacarlo de la carta, ocultalo.'] },
+  { modo: 'nuevos', icono: 'i-star', titulo: 'Nuevos', panel: 'panelNuevos', breve: 'Agregar un producto a la carta.',
+    pasos: ['Poné nombre, categoría y precio.', 'Sumá descripción y foto si querés.', 'Guardá.'], ojo: 'El nombre no se puede cambiar después.' },
+  { modo: 'editar', icono: 'i-pencil', titulo: 'Editar', panel: 'panelEditar', breve: 'Cambiar foto, texto o nombre visible.',
+    pasos: ['Tocá «Editar» en el producto.', 'Cambiá lo que quieras y guardá.', '«Volver al original» deshace todo.'], ojo: 'En el carrito y los pedidos sigue el nombre original.' },
+  { modo: 'ingredientes', icono: 'i-box', titulo: 'Ingredientes', panel: 'panelIngredientes', breve: 'Se acabó el pan: se apagan solos.',
+    pasos: ['Creá el ingrediente.', 'Tildá los productos que lo usan y guardá.', 'Cuando falte, tocalo para poner «Agotado».'], ojo: 'Los combos también hay que tildarlos.' },
+  { modo: 'avisos', icono: 'i-bell', titulo: 'Avisos', panel: 'panelAvisos', breve: 'Mensajes y ofertas en la web.',
+    pasos: ['Escribí el aviso o elegí el producto en oferta.', 'Poné hasta cuándo dura.', 'Publicá.'], ojo: 'Lo vencido se apaga solo.' },
+  { modo: 'horarios', icono: 'i-clock', titulo: 'Horarios', panel: 'panelHorarios', breve: 'Días y horas en que abrís.',
+    pasos: ['Tildá los días y poné las horas.', 'Guardá.', 'Feriados: usá «Día especial».'], ojo: 'No cambia el texto del pie de la web.' },
+  { modo: 'entrega', icono: 'i-location-dot', titulo: 'Entrega', panel: 'panelEntrega', breve: 'Tiempo estimado del delivery.',
+    pasos: ['Cargá la clave del mapa y la ubicación del local.', 'Poné cuánto tarda la cocina.', 'Probá una dirección y guardá.'], ojo: 'Dejá el panel abierto para sumar la demora de la cocina.' },
+  { modo: 'codigos', icono: 'i-ticket', titulo: 'Códigos', panel: 'panelCodigos', breve: 'Códigos de Puntos Z.',
+    pasos: ['Elegí los puntos y creá el código.', 'Copialo y mandáselo al cliente.'], ojo: 'Cada código sirve una sola vez.' },
+  { modo: 'resumen', icono: 'i-motorcycle', titulo: 'Resumen', panel: 'panelResumen', breve: 'Cuánto se vendió.',
+    pasos: ['Elegí Hoy, Ayer, 7 o 30 días.', 'Abajo copiás el cierre o bajás Excel (CSV).'], ojo: 'No cuenta lo vendido sin pasar por la web.' },
+  { modo: 'personal', icono: 'i-users', titulo: 'Personal', panel: 'panelPersonal', breve: 'Quién entra al panel (solo dueño).',
+    pasos: ['La persona entra y toca «Pedir acceso».', 'Vos tocás «Aceptar».', '«Sacar» le quita el acceso.'], ojo: 'El equipo puede cambiar todo, menos el personal.' },
+  { modo: 'respaldo', icono: 'i-download', titulo: 'Respaldo', panel: 'panelRespaldo', breve: 'Guardar una copia por las dudas.',
+    pasos: ['Tocá «Descargar respaldo».', 'Guardá el archivo en un lugar privado.', 'El dueño puede restaurarlo.'], ojo: 'No incluye pedidos ni clientes.' }
 ];
 const irAAyuda = modo => {
   verModo('ayuda');
@@ -1379,35 +1364,83 @@ const irAAyuda = modo => {
   $('modos').querySelector('[data-modo="ayuda"]').classList.remove('sin-ver');
 };
 const armarAyuda = () => {
-  $('ayIntro').replaceChildren(
-    el('p', null, 'Cada botón de arriba es una sección del panel. Acá abajo tenés, para cada una, para qué sirve y cómo se usa. En cada sección también hay un botón «¿Cómo se usa?» que te trae directo a su explicación.'),
-    el('h4', { class: 'ay-sub' }, 'Antes de empezar'),
-    el('ol', null,
-      el('li', null, 'Dejá el panel abierto en la cocina: los pedidos llegan solos. Tocá «Activar sonido» al entrar para escuchar la alerta.'),
-      el('li', null, 'Lo que cambies en Stock, Precios, Nuevos, Avisos o Local llega a la web en aproximadamente 1 minuto.'),
-      el('li', null, 'Si ves «Firebase no lo permitió», falta publicar las reglas de esa sección en Firebase (te lo avisa el que armó el panel).')),
-    el('h4', { class: 'ay-sub' }, 'Si algo no anda'),
-    el('ol', null,
-      el('li', null, 'No suena la alerta: tocá el botón del parlante y revisá que no esté silenciado.'),
-      el('li', null, 'No aparecen pedidos: mirá arriba el cartel «En vivo». Si dice sin conexión, revisá el internet.'),
-      el('li', null, 'Cambiaste algo y la web sigue igual: esperá un minuto y recargá la web. Si no, cerrá la pestaña y abrila de nuevo.')));
+  $('ayIntro').replaceChildren(el('ul', { class: 'ay-clave' },
+    el('li', null, '🔔 Dejá el panel abierto y con sonido.'),
+    el('li', null, '⏱️ Los cambios llegan a la web en 1 minuto.'),
+    el('li', null, '📶 ¿Algo falla? Revisá el internet y recargá.')));
   $('ayLista').replaceChildren(...AYUDA.map(a => el('details', { class: 'ayuda-item', id: 'ayuda-' + a.modo },
     el('summary', null, el('span', { class: 'ay-ico' }, icono(a.icono)), el('span', { class: 'ay-tit' }, el('b', null, a.titulo), el('small', null, a.breve))),
     el('div', { class: 'ay-cuerpo' },
-      el('h4', null, 'Para qué sirve'), el('p', null, a.sirve),
-      el('h4', null, 'Cómo se usa'), el('ol', null, ...a.pasos.map(p => el('li', null, p))),
-      el('p', { class: 'ay-ojo' }, el('b', null, 'Ojo: '), a.ojo)))));
+      el('ol', null, ...a.pasos.map(p => el('li', null, p))),
+      a.ojo ? el('p', { class: 'ay-ojo' }, '⚠️ ' + a.ojo) : null))));
   AYUDA.filter(a => a.panel).forEach(a => {                               // cabecera de cada sección
     const panel = $(a.panel); if (!panel) return;
     panel.prepend(el('div', { class: 'cab-seccion' },
       el('span', { class: 'cab-ico' }, icono(a.icono)),
       el('div', { class: 'cab-texto' }, el('h2', null, a.titulo), el('p', null, a.breve)),
-      el('button', { type: 'button', class: 'btn chico', onclick: () => irAAyuda(a.modo) }, icono('i-circle-question'), el('span', null, '¿Cómo se usa?'))));
+      el('button', { type: 'button', class: 'btn chico', onclick: () => irAAyuda(a.modo) }, icono('i-circle-question'), el('span', null, 'Ayuda'))));
   });
   try { if (!localStorage.getItem('z18_ayuda_vista')) $('modos').querySelector('[data-modo="ayuda"]').classList.add('sin-ver'); } catch (e) {}
 };
 armarAyuda();
 $('modos').addEventListener('click', e => { const b = e.target.closest('button[data-modo="ayuda"]'); if (b) { try { localStorage.setItem('z18_ayuda_vista', '1'); } catch (x) {} b.classList.remove('sin-ver'); } });
+
+// ───────────────────────── Inicio (Actualización 14) ─────────────────────────
+// No lee nada nuevo de Firebase: arma la pantalla con lo que el panel ya está escuchando. Se repinta solo si algo cambió.
+const RESPALDO_CADA_DIAS = 7;
+let firmaInicio = '';
+// ¿La web está abierta ahora? Manda el botón de «Local»; si está en automático, los horarios guardados (o los de siempre)
+const estadoWeb = ahora => {
+  const m = modoVigente();
+  if (m !== 'auto') return { abierto: m === 'abierto', detalle: m === 'abierto' ? 'Abierto a mano (botón «Local»)' : 'Cerrado a mano (botón «Local»)' };
+  const cfg = horarioCfg || {}, hoy0 = Math.floor((ahora - UY_MS) / DIA_RS) * DIA_RS;       // medianoche «de Montevideo», en UTC
+  const turnos = [];
+  for (let d = -1; d <= 7; d++) {
+    const dia = hoy0 + d * DIA_RS, fecha = new Date(dia).toISOString().slice(0, 10), clave = DIAS_HO[(new Date(dia).getUTCDay() + 6) % 7][0];
+    const especial = Object.values(cfg.excepciones || {}).find(x => x.fecha === fecha);
+    const texto = especial ? especial.turnos : typeof cfg[clave] === 'string' ? cfg[clave] : HORARIO_ORIGINAL[clave];
+    textoATurnos(texto).forEach(([a, c]) => turnos.push([dia + UY_MS + a * 60000, dia + UY_MS + c * 60000]));
+  }
+  turnos.sort((x, y) => x[0] - y[0]);
+  const ahoraT = turnos.find(([a, c]) => ahora >= a && ahora < c);
+  if (ahoraT) return { abierto: true, detalle: `Hasta las ${horaUY(ahoraT[1])}` };
+  const prox = turnos.find(([a]) => a > ahora);
+  if (!prox) return { abierto: false, detalle: 'Sin horarios cargados' };
+  const dias = Math.floor((prox[0] - UY_MS) / DIA_RS) - Math.floor((ahora - UY_MS) / DIA_RS);
+  const cuando = dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : DIAS_HO[(new Date(prox[0] - UY_MS).getUTCDay() + 6) % 7][1].toLowerCase();
+  return { abierto: false, detalle: `Abre ${cuando} a las ${horaUY(prox[0])}` };
+};
+const datosInicio = () => {
+  const lista = [...pedidos.values()], validos = lista.filter(o => o.estado !== 'cancelado');
+  const agot = new Set(stockAgotados);
+  Object.values(ingr).forEach(x => { if (x && x.agotado === true && Array.isArray(x.productos)) x.productos.forEach(p => agot.add(p)); });
+  const listoEstado = localListo && horarioOk;
+  const web = listoEstado ? estadoWeb(Date.now()) : null;
+  const n = k => lista.filter(o => o.estado === k).length;
+  const avisos = [];
+  if (n('pendiente')) avisos.push(['pedidos', `🔔 ${n('pendiente') === 1 ? '1 pedido sin empezar' : n('pendiente') + ' pedidos sin empezar'}`]);
+  if (n('listo')) avisos.push(['pedidos', `🛵 ${n('listo') === 1 ? '1 pedido listo sin entregar' : n('listo') + ' pedidos listos sin entregar'}`]);
+  if (agot.size) avisos.push(['stock', `🚫 Agotado: ${[...agot].slice(0, 3).join(', ')}${agot.size > 3 ? ` y ${agot.size - 3} más` : ''}`]);
+  const faltan = Object.values(ingr).filter(x => x && x.agotado === true).map(x => x.nombre);
+  if (faltan.length) avisos.push(['ingredientes', `📦 Falta: ${faltan.slice(0, 3).join(', ')}${faltan.length > 3 ? '…' : ''}`]);
+  if (solicitudes.length) avisos.push(['personal', `👤 ${solicitudes.length === 1 ? 'Alguien pide acceso' : solicitudes.length + ' personas piden acceso'}`]);
+  let ultimo = 0; try { ultimo = Number(localStorage.getItem(RP_CLAVE)) || 0; } catch (e) {}
+  if (Date.now() - ultimo > RESPALDO_CADA_DIAS * DIA_RS) avisos.push(['respaldo', ultimo ? '💾 Hace más de una semana que no bajás un respaldo' : '💾 Bajá tu primer respaldo']);
+  return { web, enCurso: n('pendiente') + n('preparando'), ventas: validos.reduce((s, o) => s + (Number(o.total) || 0), 0), pedidos: validos.length, agotados: agot.size, avisos };
+};
+function pintarInicio() {
+  if ($('vTablero').dataset.modo !== 'inicio') return;
+  const d = datosInicio(), firmaNueva = JSON.stringify(d);
+  if (firmaNueva === firmaInicio) return;
+  firmaInicio = firmaNueva;
+  $('inEstado').dataset.abierto = d.web ? (d.web.abierto ? 'si' : 'no') : '';
+  $('inEstado').replaceChildren(el('b', null, d.web ? (d.web.abierto ? 'Abierto' : 'Cerrado') : 'Cargando…'), el('small', null, d.web ? d.web.detalle : ''));
+  $('inNumeros').replaceChildren(...[[d.enCurso, 'pedidos en curso', 'pedidos'], [dinero(d.ventas), `vendido en ${d.pedidos === 1 ? '1 pedido' : d.pedidos + ' pedidos'} del turno`, 'resumen'], [d.agotados, 'productos agotados', 'stock']]
+    .map(([v, t, ir]) => el('button', { type: 'button', class: 'in-num', dataset: { ir } }, el('b', null, String(v)), el('small', null, t))));
+  $('inAvisos').replaceChildren(...(d.avisos.length ? d.avisos.map(([ir, t]) => el('button', { type: 'button', class: 'in-aviso', dataset: { ir } }, t)) : [el('p', { class: 'in-ok' }, '✔ Todo en orden')]));
+}
+$('panelInicio').addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) { verModo(b.dataset.ir); window.scrollTo(0, 0); } });
+setInterval(() => { if (usuario) pintarInicio(); }, 1000);
 
 // ───────────────────────── Ingredientes (Actualización 13) ─────────────────────────
 // config/ingredientes = { items: { id: { nombre, agotado, productos: [nombres], creado } } }. Un producto está agotado si falta cualquiera de sus ingredientes.

@@ -347,3 +347,41 @@ details.ig-det > summary { cursor: pointer; min-height: 2.5rem; display: flex; a
 @keyframes punto-ayuda { to { box-shadow: 0 0 0 .6rem rgba(255, 183, 0, 0); } }
 .pie-panel { margin: 1rem; padding-top: 1rem; border-top: 1px solid var(--borde); color: var(--tenue); font-size: .8rem; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .ayuda-btn.sin-ver::after { animation: none; } .modos .btn:hover { transform: none; } }
+
+/* ═══ Actualización 14: menú compacto, Inicio y ayuda corta ═══ */
+.modos { display: flex; flex-wrap: wrap; gap: .4rem; }
+.mas { flex-basis: 100%; display: grid; gap: .4rem; padding: .75rem; background: var(--panel); border: 1px solid rgba(255, 138, 31, .35); border-radius: 16px; }
+.mas[hidden] { display: none; }
+.mas-titulo { margin: .2rem 0 0; color: var(--oro); font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.mas-grupo { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); gap: .4rem; }
+.mas-grupo .btn, #btnPersonal:not([hidden]) { flex-direction: column; justify-content: center; gap: .25rem; min-height: 3.9rem; padding: .45rem .2rem; font-size: .82rem; }
+#modos.hay-seccion #btnMas { border-color: var(--naranja); color: var(--oro); }
+#modos:has(.sin-ver) #btnMas { position: relative; }
+#modos:has(.sin-ver) #btnMas::after { content: ""; position: absolute; top: -.2rem; right: -.2rem; width: .7rem; height: .7rem; border-radius: 50%; background: var(--oro); }
+@media (max-width: 699px) {
+  .barra .modos { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem; }
+  .barra .modos > .btn { flex-direction: column; justify-content: center; gap: .2rem; min-height: 3.6rem; padding: .35rem .1rem; font-size: .76rem; }
+  #btnMas span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mas { grid-column: 1 / -1; }
+  .mas-grupo { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+#vTablero[data-modo="inicio"] #pestanas, #vTablero[data-modo="inicio"] #tablero, #vTablero[data-modo="inicio"] #cancelados { display: none !important; }
+#vTablero:not([data-modo="inicio"]) #panelInicio { display: none; }
+.inicio { display: grid; gap: .9rem; padding: 1rem; max-width: 46rem; margin: 0 auto; }
+.barra .modos .btn { border-radius: 14px; }
+.in-estado { display: grid; gap: .15rem; width: 100%; padding: 1.1rem 1.2rem; text-align: left; font: inherit; color: var(--texto); background: var(--panel); border: 1px solid var(--borde2); border-left: .45rem solid var(--suave); border-radius: 16px; cursor: pointer; }
+.in-estado b { font-size: 1.7rem; font-weight: 900; }
+.in-estado small { color: var(--suave); font-size: .92rem; }
+.in-estado[data-abierto="si"] { border-left-color: var(--c-listo); } .in-estado[data-abierto="si"] b { color: var(--c-listo); }
+.in-estado[data-abierto="no"] { border-left-color: var(--naranja); } .in-estado[data-abierto="no"] b { color: var(--naranja); }
+.in-numeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.in-num { display: grid; justify-items: center; gap: .15rem; padding: .9rem .3rem; font: inherit; color: var(--texto); background: var(--panel); border: 1px solid var(--borde2); border-radius: 14px; cursor: pointer; }
+.in-num b { font-size: 1.5rem; font-weight: 900; color: var(--oro); max-width: 100%; overflow-wrap: anywhere; }
+.in-num small { color: var(--suave); font-size: .78rem; text-align: center; }
+.in-avisos { display: grid; gap: .45rem; }
+.in-aviso { display: flex; align-items: center; justify-content: space-between; gap: .6rem; width: 100%; min-height: 3rem; padding: .55rem .8rem; text-align: left; font: inherit; color: var(--texto); background: var(--panel2); border: 1px solid var(--borde); border-radius: 12px; cursor: pointer; }
+.in-aviso::after { content: "›"; color: var(--oro); font-size: 1.4rem; font-weight: 900; }
+.in-ok { color: var(--c-listo); font-weight: 700; }
+.in-estado:focus-visible, .in-num:focus-visible, .in-aviso:focus-visible { outline: 3px solid var(--oro); outline-offset: 2px; }
+.ay-clave { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
