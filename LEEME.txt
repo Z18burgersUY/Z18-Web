@@ -1,20 +1,25 @@
-DISEÑO NUEVO DE LA CARTA
+Z18 — Diseño ordenado (23/12)
 
-SUBIR (reemplazar en GitHub, "Add files via upload"): index.html, app.js y styles.css. Los tres juntos.
+SUBIR (los tres juntos): index.html, app.js y styles.css
+GitHub → Add file → Upload files → Commit. Este LEEME no hace falta subirlo.
+event-manager.js ya está subido (Nochebuena desde el 23 a las 13:00), no lo toques.
 
 QUÉ CAMBIA
-- Cada sector tiene su color y una foto de esa comida difuminada detrás del título. Un sector se funde con el siguiente al bajar.
-- Fotos grandes en las tarjetas, nombre y precio en una línea, botón de WhatsApp chico al lado de "Agregar al Carrito".
-- Avisos en amarillo: "Todas incluyen papas fritas" y una etiqueta "Incluye papas" en cada burger, combo, milanesa y menú de reclutas.
-- Cartel "Agregale extras a tu burger": al tocarlo baja hasta los extras.
-- El carrito ahora aclara "Tu hamburguesa ya viene con papas fritas" y ofrece una porción EXTRA (mismo precio de siempre).
+- Menú: un solo fondo que se funde al pasar de un sector a otro, sin líneas de corte.
+- «Pedir de nuevo»: rediseñado, con foto, resumen y total.
+- Mi cuenta: cuatro pestañas (Puntos, Premios, Pedidos, Ajustes). No se quitó nada;
+  el historial y la hamburguesa favorita pasaron a «Pedidos».
+- Carrito: fotos de los productos, datos de entrega resumidos con «Cambiar»,
+  aclaración plegada y «Vaciar» arriba.
+- Los temas de fechas se aplican también a lo nuevo.
 
-NO CAMBIA: precios, pedido por WhatsApp, Puntos Z, cuentas ni las decoraciones de fechas.
+DESPUÉS DE SUBIR (en el celular)
+Recargá la web, bajá por todo el menú, agregá algo al carrito, mirá «Mi cuenta»
+y mandá un pedido de prueba.
 
-OJO: la etiqueta «Incluye papas» y la lista del cartel de extras son texto fijo. Si algún día una burger, combo, milanesa o menú de reclutas viene sin papas,
-o cambian los extras, avisame para ajustarlo.
+SI ALGO FALLA
+Volvé a subir los tres archivos de la entrega anterior.
 
-DESPUÉS DE SUBIR: esperar 1-2 minutos, abrir la web en el celular y recargar.
-Si no gusta: volver a subir los tres archivos anteriores (quedan en el historial de GitHub).
-
-NO PUDE PROBAR: un celular real ni la web ya publicada en Vercel; las fotos de las bebidas vienen de internet y acá no se ven.
+LO QUE NO PUDE PROBAR
+Un celular real. Las fotos de las bebidas vienen de otra web y en mis pruebas
+no cargan (se ve un ícono en su lugar).

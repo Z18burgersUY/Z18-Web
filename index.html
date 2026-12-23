@@ -254,11 +254,14 @@
 
 <main class="mx-auto max-w-5xl space-y-14 px-4 pt-8">
   <!-- «Lo de siempre»: vuelve a armar el pedido anterior del cliente con un toque. Oculta hasta que hay un pedido anterior (la maneja app.js, sección «LO DE SIEMPRE») -->
-  <section id="siempre" hidden aria-labelledby="siempreTitulo" class="mx-auto max-w-md">
-    <div class="panel siempre !p-4">
-      <p id="siempreTitulo" class="text-xs font-extrabold uppercase tracking-widest text-gold">Lo de siempre</p>
-      <p id="siempreResumen" class="mt-1 text-sm leading-snug text-ink"></p>
-      <button id="siempreBtn" type="button" class="btn-fire mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm"><svg class="ico" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><use href="#i-rotate-right"/></svg> Pedir de nuevo · <span id="siempreTotal"></span></button>
+  <section id="siempre" hidden aria-labelledby="siempreTitulo">
+    <div class="siempre">
+      <span id="siempreFoto" class="mini" aria-hidden="true"></span>
+      <div class="min-w-0">
+        <p id="siempreTitulo">Lo de siempre</p>
+        <p id="siempreResumen"></p>
+      </div>
+      <button id="siempreBtn" type="button" class="btn-fire"><svg class="ico" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><use href="#i-rotate-right"/></svg> Pedir de nuevo · <span id="siempreTotal"></span></button>
     </div>
   </section>
 
@@ -383,13 +386,21 @@
 <aside id="cart" role="dialog" aria-modal="true" aria-labelledby="cartTitle" inert
        class="fixed inset-y-0 right-0 z-[70] flex w-full max-w-md translate-x-full flex-col border-l border-cardborder bg-[var(--z-bg2)] shadow-2xl transition-transform duration-300 motion-reduce:transition-none">
   <div class="safe-cart-top flex items-center justify-between border-b border-cardborder p-4">
-    <h2 id="cartTitle" class="font-display text-3xl tracking-wide"><svg class="ico mr-2 text-fire" viewBox="0 0 576 512" aria-hidden="true" focusable="false"><use href="#i-cart-shopping"/></svg>Tu pedido</h2>
+    <div>
+      <h2 id="cartTitle" class="font-display text-3xl tracking-wide"><svg class="ico mr-2 text-fire" viewBox="0 0 576 512" aria-hidden="true" focusable="false"><use href="#i-cart-shopping"/></svg>Tu pedido</h2>
+      <div class="cart-sub"><p id="cartCuenta" class="cart-cuenta"></p><button id="clear" type="button" class="cart-vaciar" hidden>Vaciar</button></div>
+    </div>
     <button id="cartClose" type="button" aria-label="Cerrar carrito" class="grid h-11 w-11 place-items-center rounded-full border border-cardborder text-xl"><svg class="ico" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><use href="#i-xmark"/></svg></button>
   </div>
   <div id="cartScroll" class="flex-1 overflow-y-auto">
     <div id="cartItems" class="space-y-3 p-4"></div>
     <!-- Datos del pedido: la cocina los necesita para preparar y entregar (teléfono y dirección de entrega, obligatorios; el nombre es opcional: sin nombre figura como «Cliente». Solo delivery, sin retiro en el local). Se recuerdan en este dispositivo. La lógica está en app.js («DATOS DE ENTREGA») -->
-    <form id="cartDatos" novalidate hidden aria-labelledby="entTitulo" class="space-y-3 border-t border-cardborder p-4">
+    <button type="button" id="entResumen" class="ent-resumen" hidden>
+      <span class="ent-icono" aria-hidden="true">🛵</span>
+      <span class="min-w-0"><b>Te lo llevamos a</b><small id="entResumenTxt"></small></span>
+      <em>Cambiar</em>
+    </button>
+    <form id="cartDatos" novalidate hidden aria-labelledby="entTitulo" class="space-y-3">
       <div>
         <h3 id="entTitulo" class="font-display text-2xl tracking-wide">Tus datos para el pedido</h3>
         <p class="text-xs text-muted">Solo para preparar y entregar tu pedido. Se guardan en este dispositivo para la próxima.</p>
@@ -410,21 +421,18 @@
         <p id="entDireccionErr" class="err ent-err" role="alert"></p>
       </div>
     </form>
-    <div class="px-4 pb-4">
-      <label for="note" class="mb-1 block text-sm font-semibold text-ink">Aclaraciones <span class="font-normal text-muted">(opcional)</span></label>
+    <details id="notaBox" class="cart-bloque">
+      <summary><span aria-hidden="true">📝</span> ¿Alguna aclaración? (sin cebolla, forma de pago…)</summary>
+      <label for="note" class="sr-only">Aclaraciones (opcional)</label>
       <textarea id="note" rows="2" placeholder="Sin cebolla, forma de pago…" class="w-full resize-none rounded-xl border border-cardborder bg-cardbg p-3 text-sm text-ink placeholder:text-muted2"></textarea>
-    </div>
+    </details>
   </div>
   <div class="safe-cart-bottom space-y-3 border-t border-cardborder bg-[var(--z-input)] p-4">
-    <div class="space-y-1 text-sm text-muted">
-      <p class="flex justify-between"><span>Subtotal</span><b id="sub" class="text-ink"></b></p>
-      <p class="flex justify-between"><span>Envío</span><span>A coordinar por WhatsApp</span></p>
-    </div>
-    <p class="flex items-end justify-between border-t border-dashed border-hairline pt-3"><span class="font-display text-2xl">Total</span><b id="total" class="price-tag !text-4xl"></b></p>
+    <p hidden><b id="sub"></b></p>
+    <p class="total-fila"><span>Total<small>Envío a coordinar por WhatsApp</small></span><b id="total" class="price-tag !text-4xl"></b></p>
     <p id="cerradoAviso" class="mb-2 text-center text-sm font-bold text-fire" role="status" hidden>Ahora estamos cerrados: no se pueden enviar pedidos. Tu carrito queda guardado.</p>
     <a id="send" href="#" target="_blank" rel="noopener" class="btn-wa flex min-h-14 items-center justify-center gap-2 rounded-xl px-4 text-base font-extrabold uppercase">
       <svg class="ico text-2xl" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-whatsapp"/></svg> Enviar pedido por WhatsApp</a>
-    <button id="clear" type="button" class="w-full py-2 text-center text-xs text-muted underline">Vaciar carrito</button>
   </div>
 </aside>
 

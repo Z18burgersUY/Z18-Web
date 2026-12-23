@@ -526,19 +526,35 @@ const orderText = ref => {
 };
 const updateSend = () => { $('send').href = count() ? waRaw(orderText()) : '#'; };
 
+// Miniatura de un producto (carrito y «Pedir de nuevo»): su foto del menú, o el ícono si no tiene
+const IM_DE = {};
+['burgers', 'combos', 'milas', 'pizzas', 'promos', 'kids', 'minutas', 'drinks'].forEach(c => (MENU[c] || []).forEach(it => { IM_DE[it.n] = it.im; }));
+const mini = n => { const im = IM_DE[n.replace(REWARD_SUFFIX, '')]; return `${ico('burger')}${im ? `<img src="${imgUrl(im)}" alt="" decoding="async" onerror="this.remove()">` : ''}`; };
 const line = ([n, q]) => `
-  <div class="panel !p-3">
-    <div class="flex items-start justify-between gap-3"><p class="font-semibold leading-snug text-ink">${n}</p><b class="shrink-0 text-fire">${money(PRICE[n] * q)}</b></div>
-    ${sinStock(n) ? '<p class="mt-1 text-xs font-bold text-fire" role="status">NO DISPONIBLE (agotado): quitalo para poder enviar el pedido.</p>' : ''}
-    <div class="mt-2 flex items-center justify-between">
-      <span class="text-xs text-muted">${money(PRICE[n])} c/u</span>
-      <div class="flex items-center gap-2">
-        <button type="button" data-dec="${encodeURIComponent(n)}" aria-label="Quitar uno: ${n}" class="qty">−</button>
-        <b class="w-6 text-center">${q}</b>
-        <button type="button" data-inc="${encodeURIComponent(n)}" aria-label="Sumar uno: ${n}" class="qty">+</button>
+  <div class="linea">
+    <span class="mini" aria-hidden="true">${mini(n)}</span>
+    <div class="min-w-0">
+      <p class="linea-nombre">${n}</p>
+      <p class="linea-unidad">${money(PRICE[n])} c/u</p>
+      ${sinStock(n) ? '<p class="mt-1 text-xs font-bold text-fire" role="status">NO DISPONIBLE (agotado): quitalo para poder enviar el pedido.</p>' : ''}
+      <div class="linea-pie">
+        <div class="paso">
+          <button type="button" data-dec="${encodeURIComponent(n)}" aria-label="Quitar uno: ${n}" class="qty">−</button>
+          <b>${q}</b>
+          <button type="button" data-inc="${encodeURIComponent(n)}" aria-label="Sumar uno: ${n}" class="qty">+</button>
+        </div>
+        <span class="linea-total">${money(PRICE[n] * q)}</span>
       </div>
     </div>
   </div>`;
+// Los datos de entrega ya completos se muestran en un renglón («Te lo llevamos a…») en vez del formulario entero
+let entPlegado = false;
+function pintarEntrega() {
+  const c = count();
+  $('cartDatos').hidden = !c || entPlegado;
+  $('entResumen').hidden = !c || !entPlegado;
+  if (entPlegado) { const d = datosEntrega(); $('entResumenTxt').textContent = [d.direccion, d.nombre, d.telefono].filter(Boolean).join(' · '); }
+}
 
 const renderCart = () => {
   const aviso = ajustarMejora();                      // la «Mejora de papas» solo existe junto a papas comunes (ver papasDe)
@@ -550,7 +566,9 @@ const renderCart = () => {
   $('badge').classList.toggle('grid', !!c);
   $('sub').textContent = $('total').textContent = money(total());
   $('clear').hidden = !c;
-  $('cartDatos').hidden = !c;                         // sin productos no hay datos de entrega que pedir
+  pintarEntrega();                                    // sin productos no hay datos de entrega que pedir
+  $('cartCuenta').textContent = c ? `${c} ${c === 1 ? 'producto' : 'productos'}` : '';
+  $('notaBox').hidden = !c;
   $('send').classList.toggle('opacity-40', !c || cerradoAMano());
   if ($('cerradoAviso')) $('cerradoAviso').hidden = !cerradoAMano();
   $('send').classList.toggle('pointer-events-none', !c);
@@ -609,6 +627,8 @@ const setCart = open => {
   if (open) {
     if (window.Z18Stock) window.Z18Stock.actualizar();   // stock fresco antes de enviar
     cargarEntrega();                                  // nombre, teléfono y entrega: lo último que se usó en este dispositivo o los datos de la cuenta
+    entPlegado = validarEntrega(); pintarEntrega();
+    if ($('note').value.trim()) $('notaBox').open = true;
     try { if (count() && window.Z18Cocina) window.Z18Cocina.calentar(); } catch (e) {}   // deja lista la conexión con la cocina: al tocar «Enviar» el pedido sale al instante, antes de que el celular salte a WhatsApp
   }
   (open ? $('cartClose') : $('cartBtn')).focus();
@@ -649,7 +669,7 @@ const validarEntrega = (mostrar = false) => {
   const d = datosEntrega(), malos = ENT_CAMPOS.filter(c => entMal(c, d));
   if (mostrar) {
     ENT_CAMPOS.forEach(c => entPintar(c, malos.includes(c) ? ENT_MSG[c] : ''));
-    if (malos.length) $(ENT_ID[malos[0]]).focus();
+    if (malos.length) { entPlegado = false; pintarEntrega(); $(ENT_ID[malos[0]]).focus(); }
   }
   return !malos.length;
 };
@@ -667,9 +687,11 @@ const limpiarEntrega = () => {                        // al cerrar sesión no qu
   ['entNombre', 'entTelefono', 'entDireccion'].forEach(id => { $(id).value = ''; });
   try { localStorage.removeItem(ENT_KEY); } catch (e) {}
   ENT_CAMPOS.forEach(c => entPintar(c, ''));
+  entPlegado = false; pintarEntrega();
   updateSend();
 };
 $('cartDatos').addEventListener('input', () => { guardarEntrega(); entRefrescar(); updateSend(); });
+$('entResumen').onclick = () => { entPlegado = false; pintarEntrega(); $('entDireccion').focus(); };
 $('cartDatos').addEventListener('change', () => { guardarEntrega(); entRefrescar(); updateSend(); });
 $('cartDatos').addEventListener('submit', e => { e.preventDefault(); validarEntrega(true); });        // (por si algún navegador envía el formulario con Enter: no recarga la página)
 $('cartDatos').addEventListener('keydown', e => {                      // Enter pasa al campo siguiente (en el celular el teclado muestra «Siguiente») y en el último cierra el teclado
@@ -927,19 +949,31 @@ $('panes').innerHTML = `
     <p class="text-sm text-muted">¿Ya tenés una cuenta? <button type="button" data-go="login" class="lnk">Iniciá sesión</button></p>
   </form>
 
-  <div data-pane="account" hidden class="space-y-5">
-    <h2 id="accountTitle" class="font-display text-4xl tracking-wide">Mi cuenta</h2>
-    <div id="avatarFrame" class="relative mx-auto h-24 w-24">
-      <div id="avatarView" class="grid h-24 w-24 place-items-center overflow-hidden rounded-full border-2 border-fire bg-cardbg bg-cover bg-center font-display text-3xl text-fire"></div>
-      <input type="file" id="avatarInput" accept="image/*" class="hidden">
+  <div data-pane="account" hidden class="cta">
+    <div class="cta-head">
+      <div id="avatarFrame" class="relative">
+        <div id="avatarView" class="grid place-items-center overflow-hidden rounded-full border-2 border-fire bg-cardbg bg-cover bg-center font-display text-fire"></div>
+        <input type="file" id="avatarInput" accept="image/*" class="hidden">
       <button id="avatarEdit" type="button" aria-label="Cambiar foto de perfil" title="Cambiar foto de perfil"
         class="absolute bottom-0 right-0 z-10 grid h-8 w-8 place-items-center rounded-full border-2 border-darkbg bg-fire text-white shadow-lg transition hover:scale-110">
         ${ico('pencil', 'text-xs')}
       </button>
+      </div>
+      <div class="cta-quien">
+        <h2 id="accountTitle" class="font-display tracking-wide">Mi cuenta</h2>
+        <p id="accName"></p>
+        <p id="leyendaBadge" class="badge-leyenda" hidden>${ico('crown')} Leyenda Z18</p>
+      </div>
+      <button type="button" class="cta-chip" data-cuenta-tab="puntos" aria-label="Ver mis Puntos Z"><b id="zChip">0</b><span>Puntos Z</span></button>
     </div>
-    <p id="leyendaBadge" class="badge-leyenda mx-auto" hidden>${ico('crown')} Leyenda Z18</p>
-    <div class="panel !p-4"><p class="text-xs text-muted">Sesión iniciada como</p><p id="accName" class="text-lg font-bold text-ink"></p><p id="accMail" class="break-all text-sm text-muted"></p><p id="accPhone" class="text-sm text-muted"></p></div>
+    <div class="cta-tabs" role="group" aria-label="Secciones de Mi cuenta">
+      <button type="button" data-cuenta-tab="puntos" aria-pressed="true" class="btn-fire">Puntos</button>
+      <button type="button" data-cuenta-tab="premios" aria-pressed="false" class="">Premios</button>
+      <button type="button" data-cuenta-tab="pedidos" aria-pressed="false" class="">Pedidos</button>
+      <button type="button" data-cuenta-tab="ajustes" aria-pressed="false" class="">Ajustes</button>
+    </div>
 
+    <div data-tab="puntos" class="cta-pane">
     <div class="panel !p-4" id="puntosZ">
       <div class="text-center">
         <p id="zLabel" class="text-xs font-semibold uppercase tracking-wide text-muted">${ico('coins', 'text-gold')} Tus Puntos Z</p>
@@ -965,18 +999,34 @@ $('panes').innerHTML = `
       <p class="mb-3 text-xs text-muted">Completá misiones y ganá Puntos Z extra. Las semanales se canjean con un código que te entrega Z18 y se renuevan cada lunes.</p>
       <ul id="misionesList" class="space-y-3"></ul>
     </div>
+    </div>
 
+    <div data-tab="premios" class="cta-pane" hidden>
     <div id="zRewardsBox">
       <h3 class="mb-1 font-display text-2xl tracking-wide">Recompensas Z</h3>
       <p class="mb-3 text-xs text-muted">Tocá Canjear dos veces para confirmar. El producto se suma a tu carrito a $0.</p>
       <div id="zRewards" class="grid grid-cols-2 gap-3"></div>
+    </div>
+    </div>
+
+    <div data-tab="pedidos" class="cta-pane" hidden>
+    <div>
+      <h3 class="mb-3 font-display text-2xl tracking-wide">Historial de pedidos</h3>
+      <div id="orderHistory" class="space-y-3"></div>
+      <div id="histMoreBox" class="mt-3" hidden>
+        <button id="histMore" type="button" aria-controls="orderHistory" class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-hairline text-sm font-bold text-ink transition hover:border-fire active:scale-95">Ver más ${ico('chevron-down', 'text-xs')}</button>
+        <p id="histCount" role="status" aria-live="polite" class="mt-2 text-center text-xs text-muted2"></p>
+      </div>
     </div>
 
     <div class="panel !p-4">
       <p class="mb-2 text-sm font-semibold text-ink">${ico('star', 'text-gold')} Mi hamburguesa favorita</p>
       <div id="favBox"></div>
     </div>
+    </div>
 
+    <div data-tab="ajustes" class="cta-pane" hidden>
+    <div class="panel cta-datos !p-4"><p class="text-xs text-muted">Sesión iniciada como</p><p id="accMail" class="text-sm font-semibold text-ink"></p><p id="accPhone" class="text-sm text-muted"></p></div>
     <div class="panel !p-4">
       <p class="mb-3 text-sm font-semibold text-ink">${ico('sliders', 'text-fire')} Mis preferencias</p>
       <label for="payMethod" class="mb-1 block text-xs text-muted">Método de pago preferido</label>
@@ -992,15 +1042,6 @@ $('panes').innerHTML = `
       <p id="prefsMsg" role="status" aria-live="polite" class="mt-2 text-center text-xs"></p>
     </div>
 
-    <div>
-      <h3 class="mb-3 font-display text-2xl tracking-wide">Historial de pedidos</h3>
-      <div id="orderHistory" class="space-y-3"></div>
-      <div id="histMoreBox" class="mt-3" hidden>
-        <button id="histMore" type="button" aria-controls="orderHistory" class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-hairline text-sm font-bold text-ink transition hover:border-fire active:scale-95">Ver más ${ico('chevron-down', 'text-xs')}</button>
-        <p id="histCount" role="status" aria-live="polite" class="mt-2 text-center text-xs text-muted2"></p>
-      </div>
-    </div>
-
     <div class="flex items-center justify-between rounded-xl border border-cardborder bg-cardbg px-4 py-3">
       <span class="flex items-center gap-2 text-sm font-semibold text-ink">${ico('sun', 'text-gold')} Modo claro</span>
       ${interruptor('themeToggle')}
@@ -1012,6 +1053,7 @@ $('panes').innerHTML = `
       </div>
     </div>
     <button id="logout" type="button" class="btn-fire flex min-h-12 w-full items-center justify-center rounded-xl px-4 text-sm">Cerrar sesión</button>
+    </div>
   </div>`;
 
 // Valida un campo: escribe el mensaje, marca aria-invalid y devuelve true si está bien
@@ -1067,7 +1109,7 @@ const openAuth = (view = user ? 'account' : 'login') => {
   $('auth').classList.remove('hidden'); $('authOverlay').classList.remove('hidden'); $('auth').inert = false;
   lock(true); document.body.style.overflow = 'hidden'; show(view);
   loadFirebase().catch(() => {});                       // precarga el acceso con Google/Facebook para que la ventana abra al instante
-  if (view === 'account') { syncEvento(); histVisibles = HIST_INICIAL; renderHistory(); loadProfile(); }   // el historial arranca con los últimos 3; trae puntos, historial, favorita y preferencias desde Firestore
+  if (view === 'account') { verCuentaTab('puntos'); syncEvento(); histVisibles = HIST_INICIAL; renderHistory(); loadProfile(); }   // el historial arranca con los últimos 3; trae puntos, historial, favorita y preferencias desde Firestore
 };
 const closeAuth = () => {
   $('auth').classList.add('hidden'); $('authOverlay').classList.add('hidden'); $('auth').inert = true;
@@ -1524,6 +1566,7 @@ const paintPuntosZ = animar => {
   programarAvisos();                                                                  // el saldo cambió: la campanita se entera
   const b = $('zBalance'), max = puntosZ >= TOPE_Z;
   b.textContent = String(puntosZ);
+  $('zChip').textContent = String(puntosZ);
   if (animar) { b.classList.remove('z-pop'); void b.offsetWidth; b.classList.add('z-pop'); }
   if (max) $('zLabel').textContent = `👑 TUS PUNTOS Z: ${puntosZ} / ${TOPE_Z} (MÁXIMO ALCANZADO)`;
   else $('zLabel').innerHTML = `${ico('coins', 'text-gold')} Tus Puntos Z`;
@@ -1877,6 +1920,7 @@ const pintarSiempre = () => {
   const txt = p.items.slice(0, 3).map(([n, q]) => `${q}× ${n}`).join(', ');
   $('siempreResumen').textContent = p.items.length > 3 ? `${txt} y ${p.items.length - 3} más` : txt;
   $('siempreTotal').textContent = money(p.total);
+  const f = $('siempreFoto'); if (f.dataset.de !== p.items[0][0]) { f.dataset.de = p.items[0][0]; f.innerHTML = mini(p.items[0][0]); }
   $('siempreTitulo').textContent = p.o.fav === true ? 'Tu pedido favorito' : 'Lo de siempre';
 };
 $('siempreBtn').onclick = () => { const p = pedidoDeSiempre(); if (p) { vibrate(); repetirPedido(p.o); } };
@@ -2092,8 +2136,23 @@ const cerrarAvisos = () => {
 };
 
 // Botón de un aviso: lleva a la parte de la web que corresponde. `dato` viaja en data-aviso-dato (ej. el id del pedido a repetir).
+// Pestañas de «Mi cuenta» (Puntos · Premios · Pedidos · Ajustes): se ve una a la vez
+const verCuentaTab = t => {
+  document.querySelectorAll('.cta-tabs [data-cuenta-tab]').forEach(b => { const si = b.dataset.cuentaTab === t; b.setAttribute('aria-pressed', String(si)); b.classList.toggle('btn-fire', si); });
+  document.querySelectorAll('#auth [data-tab]').forEach(p => { p.hidden = p.dataset.tab !== t; });
+};
+$('auth').addEventListener('click', e => {
+  const b = e.target.closest('[data-cuenta-tab]'); if (!b) return;
+  verCuentaTab(b.dataset.cuentaTab);
+  const panel = $('auth'), barra = panel.querySelector('.cta-tabs'), arriba = panel.querySelector('.safe-auth-top').offsetHeight;
+  barra.style.position = 'static';                                          // para medir dónde va la barra sin estar «pegada»
+  const tope = Math.max(0, barra.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - arriba);
+  barra.style.position = '';
+  if (panel.scrollTop > tope) panel.scrollTop = tope;               // si ya habías bajado, la pestaña nueva empieza desde arriba
+});
 const irACuenta = seccion => {                                         // abre «Mi cuenta» y baja hasta esa parte
   openAuth('account');
+  const destino = $(seccion); if (destino) verCuentaTab(destino.closest('[data-tab]').dataset.tab);
   requestAnimationFrame(() => { const el = $(seccion); if (el) el.scrollIntoView({ block: 'start' }); });
 };
 const AVISO_ACCIONES = {
@@ -2583,3 +2642,20 @@ const ponerEdiciones = () => {
 };
 document.addEventListener('z18:ediciones', ponerEdiciones);
 ponerEdiciones();
+
+/* ══════════════════════════════ AMBIENTE · el fondo de la carta ══════════════════════════════
+   Un solo fondo fijo con una capa por sector (styles.css, «AMBIENTES DE LA CARTA»). Cuando un sector llega a la mitad de la pantalla, su capa aparece y la anterior
+   se desvanece. Si algo falla, la web queda con su fondo de siempre. */
+(() => {
+  const sectores = [...document.querySelectorAll('main > section[data-t]')];
+  if (!sectores.length || !('IntersectionObserver' in window)) return;
+  const fondo = document.createElement('div');
+  fondo.id = 'ambiente';
+  fondo.setAttribute('aria-hidden', 'true');
+  fondo.innerHTML = sectores.map(s => `<i data-a="${s.id}"></i>`).join('');
+  document.body.prepend(fondo);
+  const ver = id => [...fondo.children].forEach(c => c.classList.toggle('on', c.dataset.a === id));
+  ver(sectores[0].id);
+  const ojo = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) ver(e.target.id); }), { rootMargin: '-55% 0px -44% 0px' });
+  sectores.forEach(s => ojo.observe(s));
+})();
