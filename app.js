@@ -1095,6 +1095,7 @@ const paintUser = () => {
   paintAvatar(); paintLeyenda();
   renderCart();                                       // el pedido de WhatsApp incluye tu nombre y teléfono
   programarAvisos();                                  // entró / salió alguien: la campanita cambia de avisos
+  document.querySelectorAll('footer [data-pie]').forEach(b => { b.hidden = (b.dataset.pie === 'si') !== !!user; });   // con sesión, el pie ofrece «Mi cuenta»
 };
 
 const show = view => {
@@ -2658,4 +2659,10 @@ ponerEdiciones();
   ver(sectores[0].id);
   const ojo = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) ver(e.target.id); }), { rootMargin: '-55% 0px -44% 0px' });
   sectores.forEach(s => ojo.observe(s));
+})();
+
+/* «Hoy» en la tabla de horarios del final (hora de Montevideo) */
+(() => {
+  const marcar = () => { const d = diaDeSemana(Date.now()); document.querySelectorAll('#info .hor').forEach(f => f.classList.toggle('hoy', f.dataset.dias.split(',').includes(String(d)))); };
+  marcar(); document.addEventListener('visibilitychange', () => { if (!document.hidden) marcar(); });
 })();

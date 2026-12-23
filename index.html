@@ -304,46 +304,43 @@
 
   <!-- ============ HORARIOS E INFORMACIÓN ============ -->
   <section id="info" data-t="Horarios e información" data-s="Hecho con pasión" data-i="clock">
-    <div class="grid gap-5 md:grid-cols-2">
-      <div class="panel">
-        <h3 class="sub mb-2"><svg class="ico mr-2" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><use href="#i-clock-r"/></svg>Nuestros horarios</h3>
-        <!-- Cada fila: días a la izquierda y horario a la derecha; en pantallas muy angostas (320 px) el horario baja a su propia línea en vez de salirse del recuadro -->
-        <p class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-dashed border-hairline py-3"><span class="grow basis-28 font-bold uppercase">Domingo, miércoles y jueves</span><b class="price-tag ml-auto !text-3xl">20:00 a 23:00 hs</b></p>
-        <p class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-dashed border-hairline py-3"><span class="grow basis-28 font-bold uppercase">Viernes y sábado</span><b class="price-tag ml-auto !text-3xl">20:00 a 00:00 hs</b></p>
-        <p class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-3"><span class="grow basis-28 font-bold uppercase">Lunes y martes</span><b class="price-tag cerrado ml-auto !text-3xl">Cerrado</b></p>
+    <div class="grid gap-4 md:grid-cols-2">
+      <div class="panel info-card">
+        <h3 class="sub info-h"><svg class="ico" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><use href="#i-clock-r"/></svg>Nuestros horarios</h3>
+        <!-- data-dias: 0 = lunes … 6 = domingo. app.js marca con «Hoy» la fila que corresponde. Si cambian los horarios, cambiá también la tabla HORARIO de app.js. -->
+        <p class="hor" data-dias="6,2,3"><span>Domingo, miércoles y jueves</span><b class="price-tag">20:00 a 23:00 hs</b></p>
+        <p class="hor" data-dias="4,5"><span>Viernes y sábado</span><b class="price-tag">20:00 a 00:00 hs</b></p>
+        <p class="hor" data-dias="0,1"><span>Lunes y martes</span><b class="price-tag cerrado">Cerrado</b></p>
       </div>
-      <div class="panel">
-        <h3 class="sub mb-2"><svg class="ico mr-2" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><use href="#i-location-dot"/></svg>Ubicación</h3>
-        <p class="text-lg font-semibold">Paso de la Arena, Montevideo</p>
-        <p class="mt-2 text-muted"><svg class="ico mr-2 text-fire" viewBox="0 0 640 512" aria-hidden="true" focusable="false"><use href="#i-motorcycle"/></svg>Delivery rápido</p>
-        <a data-wa href="https://wa.me/59892061753" target="_blank" rel="noopener" class="btn-wa mt-5 flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 font-extrabold">
+      <div class="panel info-card">
+        <h3 class="sub info-h"><svg class="ico" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><use href="#i-location-dot"/></svg>Ubicación</h3>
+        <p class="info-lugar">Paso de la Arena, Montevideo</p>
+        <p class="info-chip"><svg class="ico" viewBox="0 0 640 512" aria-hidden="true" focusable="false"><use href="#i-motorcycle"/></svg>Delivery rápido</p>
+        <a data-wa href="https://wa.me/59892061753" target="_blank" rel="noopener" class="btn-wa mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 font-extrabold">
           <svg class="ico text-xl" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-whatsapp"/></svg> Pedidos: 092 061 753</a>
         <!-- Llamar: el mismo teléfono de los pedidos. Calificanos: abre directo el formulario de reseña de la ficha de Google (place id de la ficha). Compartir: menú de compartir del celular (o copia el enlace). Sin «Cómo llegar» a pedido del local: la web no muestra mapa ni dirección exacta -->
-        <div class="mt-3 grid grid-cols-2 gap-3">
-          <a href="tel:+59892061753" class="btn-ghost flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold"><svg class="ico text-fire" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg> Llamar</a>
-          <a href="https://search.google.com/local/writereview?placeid=ChIJ-e4VuX3VoZURFuHWkyB98es" target="_blank" rel="noopener" class="btn-ghost flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold"><svg class="ico text-gold" viewBox="0 0 576 512" aria-hidden="true" focusable="false"><use href="#i-star"/></svg> Calificanos</a>
-          <button type="button" data-compartir class="btn-ghost col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold"><svg class="ico text-fire" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-share-nodes"/></svg> Compartir</button>
+        <div class="info-acciones">
+          <a href="tel:+59892061753" class="btn-ghost info-acc rounded-xl font-bold"><svg class="ico text-fire" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg> Llamar</a>
+          <a href="https://search.google.com/local/writereview?placeid=ChIJ-e4VuX3VoZURFuHWkyB98es" target="_blank" rel="noopener" class="btn-ghost info-acc rounded-xl font-bold"><svg class="ico text-gold" viewBox="0 0 576 512" aria-hidden="true" focusable="false"><use href="#i-star"/></svg> Calificanos</a>
+          <button type="button" data-compartir class="btn-ghost info-acc rounded-xl font-bold"><svg class="ico text-fire" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-share-nodes"/></svg> Compartir</button>
         </div>
       </div>
-      <div class="panel">
-        <h3 class="sub mb-1">Métodos de pago</h3>
+      <div class="panel info-card">
+        <h3 class="sub info-h"><svg class="ico" viewBox="0 0 576 512" aria-hidden="true" focusable="false"><use href="#i-credit-card"/></svg>Métodos de pago</h3>
         <p class="text-sm text-muted">Aceptamos todos los métodos de pago. <b class="text-gold">¡Nuevo: débito!</b></p>
-        <div class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="info-pagos">
           <div class="pay"><svg class="ico" viewBox="0 0 576 512" aria-hidden="true" focusable="false"><use href="#i-credit-card"/></svg><span>Débito</span></div>
           <div class="pay"><svg class="ico" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><use href="#i-building-columns"/></svg><span>Transferencia</span></div>
           <div class="pay"><svg class="ico" viewBox="0 0 576 512" aria-hidden="true" focusable="false"><use href="#i-money-bill-wave"/></svg><span>Efectivo</span></div>
         </div>
       </div>
-      <div class="panel">
-        <h3 class="sub mb-2">Seguinos</h3>
-        <a href="https://www.tiktok.com/@z18oficial" target="_blank" rel="noopener" class="flex min-h-12 items-center justify-between border-b border-dashed border-hairline py-2"><span><svg class="ico mr-3 text-xl text-gold" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-tiktok"/></svg>TikTok</span><b>@Z18oficial</b></a>
-        <a href="https://www.instagram.com/z18_oficial" target="_blank" rel="noopener" class="flex min-h-12 items-center justify-between py-2"><span><svg class="ico mr-3 text-xl text-gold" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-instagram"/></svg>Instagram</span><b>@z18_oficial</b></a>
-      </div>
-      <div class="panel md:col-span-2">
-        <h3 class="sub mb-2">Contacto y soporte</h3>
-        <p class="text-sm text-muted">Consultas, sugerencias y ayuda con tu cuenta:</p>
-        <a href="mailto:z18.burgers.uy@gmail.com" class="mt-3 flex min-h-12 items-center gap-3 rounded-xl border border-cardborder bg-black/40 px-4 font-bold text-ink hover:border-fire">
+      <div class="panel info-card">
+        <h3 class="sub info-h"><svg class="ico" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><use href="#i-envelope"/></svg>Seguinos y contacto</h3>
+        <a href="https://www.tiktok.com/@z18oficial" target="_blank" rel="noopener" class="info-fila"><span><svg class="ico mr-3 text-xl text-gold" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-tiktok"/></svg>TikTok</span><b>@Z18oficial</b></a>
+        <a href="https://www.instagram.com/z18_oficial" target="_blank" rel="noopener" class="info-fila"><span><svg class="ico mr-3 text-xl text-gold" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-instagram"/></svg>Instagram</span><b>@z18_oficial</b></a>
+        <a href="mailto:z18.burgers.uy@gmail.com" class="info-fila">
           <svg class="ico text-xl text-fire" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><use href="#i-envelope"/></svg><span class="break-all">z18.burgers.uy@gmail.com</span></a>
+        <p class="info-nota">Consultas, sugerencias y ayuda con tu cuenta.</p>
       </div>
     </div>
   </section>
@@ -351,20 +348,27 @@
 
 <!-- ============ FOOTER ============ -->
 <footer class="mt-16 border-t border-cardborder bg-darkbg px-4 pb-28 pt-10 text-center">
-  <img src="logo.webp" width="80" height="80" alt="Emblema Z18" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo.webp'" class="glow-logo mx-auto h-20 w-20 object-contain">
-  <p class="mt-3 font-display text-2xl tracking-widest">Hecha a lo nuestro, simplemente Z18</p>
-  <p class="mt-1 text-xs text-muted">Paso de la Arena, Montevideo, Uruguay</p>
-  <a href="mailto:z18.burgers.uy@gmail.com" class="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink underline decoration-fire underline-offset-4"><svg class="ico text-fire" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><use href="#i-envelope"/></svg> z18.burgers.uy@gmail.com</a>
-  <p class="mt-1 text-sm"><button type="button" data-open="login" class="lnk">Iniciar sesión</button><span class="mx-2 text-muted2" aria-hidden="true">·</span><button type="button" data-open="register" class="lnk">Crear cuenta</button></p>
-  <div class="mt-4 flex justify-center gap-6 text-2xl text-fire">
-    <a data-wa href="https://wa.me/59892061753" target="_blank" rel="noopener" aria-label="WhatsApp"><svg class="ico" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-whatsapp"/></svg></a>
-    <a href="https://www.instagram.com/z18_oficial" target="_blank" rel="noopener" aria-label="Instagram"><svg class="ico" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-instagram"/></svg></a>
-    <a href="https://www.tiktok.com/@z18oficial" target="_blank" rel="noopener" aria-label="TikTok"><svg class="ico" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-tiktok"/></svg></a>
+  <img src="logo.webp" width="96" height="96" alt="Emblema Z18" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo.webp'" class="glow-logo mx-auto h-24 w-24 object-contain">
+  <p class="pie-frase mt-3 font-display tracking-widest">Hecha a lo nuestro, simplemente Z18</p>
+  <p class="pie-lugar"><svg class="ico" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><use href="#i-location-dot"/></svg>Paso de la Arena, Montevideo, Uruguay</p>
+  <div><a href="#burgers" class="btn-fire pie-menu">Ver el menú ↑</a></div>
+  <div class="pie-redes">
+    <a data-wa href="https://wa.me/59892061753" target="_blank" rel="noopener" aria-label="WhatsApp"><span class="pie-circ"><svg class="ico" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-whatsapp"/></svg></span><span>WhatsApp</span></a>
+    <a href="https://www.instagram.com/z18_oficial" target="_blank" rel="noopener" aria-label="Instagram"><span class="pie-circ"><svg class="ico" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-instagram"/></svg></span><span>Instagram</span></a>
+    <a href="https://www.tiktok.com/@z18oficial" target="_blank" rel="noopener" aria-label="TikTok"><span class="pie-circ"><svg class="ico" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><use href="#i-tiktok"/></svg></span><span>TikTok</span></a>
+    <a href="mailto:z18.burgers.uy@gmail.com" aria-label="Correo: z18.burgers.uy@gmail.com"><span class="pie-circ"><svg class="ico" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><use href="#i-envelope"/></svg></span><span>Correo</span></a>
+  </div>
+  <div class="pie-cuenta">
+    <button type="button" data-open="login" data-pie="no" class="btn-ghost">Iniciar sesión</button>
+    <button type="button" data-open="register" data-pie="no" class="btn-ghost">Crear cuenta</button>
+    <button type="button" data-open="account" data-pie="si" class="btn-ghost pie-micuenta" hidden>Mi cuenta</button>
   </div>
   <!-- «Instalar la app»: oculto hasta que el navegador permite instalar (o, en iPhone, para explicar cómo). Lo maneja app.js, sección «INSTALAR LA APP» -->
   <div data-instalar-caja hidden class="mt-5"><button type="button" data-instalar class="btn-ghost mx-auto flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold"><svg class="ico text-gold" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><use href="#i-mobile-screen"/></svg> Instalar la app de Z18</button></div>
-  <p class="mt-6 text-xs text-muted">© <span id="yr"></span> Z18 Hamburguesería. Todos los derechos reservados.</p>
-  <p class="mt-1 text-xs"><a href="privacidad.html" class="inline-flex min-h-11 items-center font-semibold text-muted underline decoration-fire underline-offset-4">Política de privacidad</a></p>
+  <div class="pie-legal">
+    <p class="text-xs text-muted">© <span id="yr"></span> Z18 Hamburguesería. Todos los derechos reservados.</p>
+    <p class="mt-1 text-xs"><a href="privacidad.html" class="inline-flex min-h-11 items-center font-semibold text-muted underline decoration-fire underline-offset-4">Política de privacidad</a></p>
+  </div>
 </footer>
 
 <!-- ============ BOTONES FLOTANTES: WhatsApp + carrito ============ -->
