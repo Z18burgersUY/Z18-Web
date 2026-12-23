@@ -1122,7 +1122,7 @@ const openUpsell = () => {
   } else if (papas === 'hamburguesa') {
     if (rejectCountB >= 2 || sinStock(UPSELL_B_NAME)) return false;
     activeUpsell = 'B';
-    $('upsellText').innerHTML = `¿Deseas agregar una porción de <b class="text-ink">Papas fritas</b> por <b class="text-gold">${money(PRICE[UPSELL_B_NAME])}</b>?`;
+    $('upsellText').innerHTML = `<b class="upsell-incluye">🍟 Tu hamburguesa ya viene con papas fritas</b>¿Querés sumar una porción <b class="text-ink">extra</b> de <b class="text-ink">Papas fritas</b> por <b class="text-gold">${money(PRICE[UPSELL_B_NAME])}</b>?`;
   } else return false;                                              // 'cheddar': todas las papas ya traen cheddar y bacon · 'ninguna': ni papas ni hamburguesa
   $('upsell').classList.remove('hidden'); $('upsellOverlay').classList.remove('hidden'); $('upsell').inert = false;
   lock(true); document.body.style.overflow = 'hidden'; $('upsellNo').focus();
