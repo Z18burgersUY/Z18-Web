@@ -17,7 +17,7 @@
          { evento: 'estreno', desde: '2026-11-19', hasta: '2026-11-25' }      // del 19 al 25 de noviembre de 2026, los dos días incluidos
      · Cuentan los días de Montevideo (UTC−3; Uruguay no cambia la hora en verano): el evento rige desde las 00:00 del día «desde» hasta las 24:00 del día «hasta»,
        y al día siguiente rige la línea que toque ese día o, si no hay ninguna, el evento fijo del interruptor general (con 'calendario': ninguno, la web de siempre).
-       Para cambiar los días se editan esas dos fechas (AAAA-MM-DD). Una línea puede repetir un evento (Verano en dos tramos) y, si dos líneas se pisan, gana la de más arriba.
+       Para cambiar los días se editan esas dos fechas (AAAA-MM-DD). Si tiene que arrancar a una hora, «desde» la lleva al lado: '2026-12-23 13:00'. Una línea puede repetir un evento (Verano en dos tramos) y, si dos líneas se pisan, gana la de más arriba.
      · Para sumar un evento nuevo (Pascua, Día de la Madre…): se arma su sección en styles.css (y, si lo necesita, su entrada en EVENTS) y se agrega UNA línea al calendario.
      · El interruptor general manda: con «null» (apagado) tampoco se prende el del calendario. Una línea mal escrita se ignora y la web sigue como si no existiera.
      · Se mira al cargar la página: quien la tenga abierta a medianoche ve el cambio al recargarla.
@@ -87,8 +87,8 @@ const activeEvent = 'calendario';
      El nombre tiene que ser el de un evento que exista (una sección de styles.css y/o una entrada de EVENTS más abajo). */
   const CALENDARIO = [
     { evento: 'estreno',   desde: '2026-11-19', hasta: '2026-11-25' },    // semana del estreno (Edición Neón): jueves 19 a miércoles 25 de noviembre de 2026
+    { evento: 'nochebuena', desde: '2026-12-23 13:00', hasta: '2026-12-24' },  // Nochebuena: desde el miércoles 23 a las 13:00 hasta el final del jueves 24 (cuenta regresiva hasta las 00:00 del 25)
     { evento: 'navidad',   desde: '2026-11-26', hasta: '2026-12-23' },    // Navidad: del jueves 26 de noviembre al miércoles 23 de diciembre…
-    { evento: 'nochebuena', desde: '2026-12-24', hasta: '2026-12-24' },   // Nochebuena: el jueves 24 de diciembre, el día entero (cuenta regresiva hasta las 00:00, campanadas y brindis)
     { evento: 'navidadnueva', desde: '2026-12-25', hasta: '2026-12-26' },  // …y el viernes 25 y el sábado 26, la Navidad nueva (remodelada: moto de Papá Noel, paisaje nevado, focos que persiguen en el aro del logo)
     { evento: 'anionuevo', desde: '2026-12-27', hasta: '2027-01-02' },    // Año Nuevo: del domingo 27 de diciembre al sábado 2 de enero
     { evento: 'reyes',     desde: '2027-01-03', hasta: '2027-01-06' },    // Reyes: del domingo 3 al miércoles 6 de enero
@@ -96,8 +96,9 @@ const activeEvent = 'calendario';
     { evento: 'carnaval',  desde: '2027-01-22', hasta: '2027-02-09' },    // Carnaval: del viernes 22 de enero al martes 9 de febrero (feriados: lunes 8 y martes 9). FECHAS APROXIMADAS: confirmarlas cuando salga el calendario oficial
     { evento: 'verano',    desde: '2027-02-10', hasta: '2027-02-28' }     // …y otra vez Verano hasta fin de febrero. Después: la web de siempre, hasta que se sume otro evento a esta lista
   ];
-  const hoyEnMontevideo = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);   // 'AAAA-MM-DD' en Montevideo (UTC−3, sin horario de verano), sea cual sea la zona del celular
+  const ahoraEnMontevideo = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');   // 'AAAA-MM-DD HH:MM' en Montevideo (UTC−3, sin horario de verano), sea cual sea la zona del celular
   const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+  const DESDE = /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/;   // «desde» puede llevar hora: '2026-12-23 13:00'
   const vistaPrevia = () => {                          // «?evento=anionuevo» al final de la dirección: ese tema en ESTA pantalla, antes de su fecha (no se guarda; solo vale un nombre que esté en el CALENDARIO)
     try {
       const v = new URLSearchParams(location.search).get('evento');
@@ -109,9 +110,9 @@ const activeEvent = 'calendario';
     const previa = vistaPrevia();
     if (previa) return previa;
     try {
-      const hoy = hoyEnMontevideo();
+      const ahora = ahoraEnMontevideo(), hoy = ahora.slice(0, 10);
       for (const f of CALENDARIO) {
-        if (f && typeof f.evento === 'string' && FECHA.test(f.desde) && FECHA.test(f.hasta) && hoy >= f.desde && hoy <= f.hasta) return f.evento;
+        if (f && typeof f.evento === 'string' && DESDE.test(f.desde) && FECHA.test(f.hasta) && ahora >= f.desde && hoy <= f.hasta) return f.evento;
       }
     } catch (e) { /* un calendario roto nunca rompe la web: queda el interruptor general */ }
     return base === 'calendario' ? null : base;        // 'calendario': los días que no están en la lista no hay evento (la web de siempre)
