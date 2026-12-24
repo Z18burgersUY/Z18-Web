@@ -1803,7 +1803,7 @@ html[data-evento] .menu-card .fav-star { top: calc(var(--tm-tira-h, .95rem) + .5
 #info .hor + .hor { margin-top: .15rem; }
 #info .hor .price-tag { font-size: 1.6rem; white-space: nowrap; }
 #info .hor.hoy { background: rgb(var(--amb) / .13); box-shadow: inset 0 0 0 1px rgb(var(--amb) / .45); }
-#info .hor.hoy span::after { content: 'Hoy'; display: inline-block; margin-left: .45rem; padding: .1rem .45rem; border-radius: 9999px; vertical-align: .1em;
+#info .hor.hoy > span:first-child::after { content: 'Hoy'; display: inline-block; margin-left: .45rem; padding: .1rem .45rem; border-radius: 9999px; vertical-align: .1em;
   font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; background: var(--z-ink); color: var(--z-bg); }
 #info .info-lugar { font-size: 1.05rem; font-weight: 700; }
 #info .info-chip { display: inline-flex; align-items: center; gap: .45rem; margin-top: .45rem; padding: .3rem .75rem; border: 1px solid var(--z-border); border-radius: 9999px; font-size: .8rem; font-weight: 600; }
@@ -1835,4 +1835,31 @@ footer .pie-cuenta button[hidden] { display: none; }
 html footer .pie-cuenta button, html #info .info-acc { color: var(--z-ink); border-color: var(--z-border); }   /* botones secundarios: texto legible también en modo claro */
 footer .pie-legal { max-width: 22rem; margin: 1.6rem auto 0; padding-top: 1rem; border-top: 1px solid var(--z-border); }
 @media (prefers-reduced-motion: reduce) { footer .pie-circ { transition: none; } footer .pie-redes a:hover .pie-circ { transform: none; } }
+
+/* horarios que vienen del panel: varios turnos, días especiales y su nota */
+#info .hor .price-tag { text-align: right; }
+#info .hor .turno { display: block; }
+#info .hor.con-nota { row-gap: .1rem; }
+#info .hor.con-nota .price-tag { grid-row: span 2; }
+#info .hor-nota { grid-column: 1; font-size: .75rem; font-weight: 500; color: var(--z-muted); }
+#info .hor-titulo { margin-top: .8rem; padding-top: .8rem; border-top: 1px dashed var(--z-hairline); font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--z-muted); }
+
+/* ───────── Barra de pedido (es #cartBtn cuando hay productos) ───────── */
+#cartBtn .barra-txt, #cartBtn .barra-total { display: none; }
+body.con-barra .safe-fab { bottom: 5.25rem; }
+body.con-barra #cartBtn { position: fixed; left: .75rem; right: .75rem; bottom: calc(.75rem + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: .75rem; width: auto; height: 3.6rem; padding: 0 1.1rem 0 .85rem; border-radius: 1.1rem; }
+body.con-barra #cartBtn > .ico { flex-shrink: 0; width: 1.4rem; height: 1.4rem; }
+body.con-barra #badge { position: static; order: -1; display: grid; height: 1.9rem; min-width: 1.9rem; font-size: .85rem; }
+body.con-barra #cartBtn .barra-txt { display: block; flex: 1; text-align: left; font-size: .9rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+body.con-barra #cartBtn .barra-total { display: block; font-family: 'Bebas Neue', sans-serif; font-size: 1.7rem; letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+body.con-barra #z18-snd { bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
+body.con-barra footer { padding-bottom: 10rem; }
+@media (min-width: 640px) { body.con-barra #cartBtn { left: auto; right: 1rem; min-width: 22rem; } }
+.barra-mas { position: absolute; right: 4.75rem; bottom: 100%; padding: .15rem .65rem; border-radius: 9999px; background: rgb(var(--z-gold)); color: #111; font-size: .85rem; font-weight: 800; pointer-events: none; animation: barra-mas .9s ease-out forwards; }
+[data-theme="light"] .barra-mas { background: var(--z-ink); color: var(--z-bg); }
+@keyframes barra-mas { 0% { opacity: 0; transform: translateY(.6rem) scale(.8); } 25% { opacity: 1; transform: translateY(-.25rem) scale(1); } 100% { opacity: 0; transform: translateY(-2rem); } }
+body.con-barra #cartBtn.bump { animation: barra-salta .5s cubic-bezier(.3, .7, .4, 1); }
+@keyframes barra-salta { 0%, 55%, 100% { translate: 0 0; } 30% { translate: 0 -.7rem; } 75% { translate: 0 -.25rem; } }
+body.con-barra #cartBtn { transform: none !important; }   /* los temas agrandan el botón redondo cuando llega el adorno: en la barra eso la sacaba de la pantalla (el salto usa «translate») */
+@media (prefers-reduced-motion: reduce) { body.con-barra #cartBtn.bump, .barra-mas { animation: none; } .barra-mas { display: none; } }
 

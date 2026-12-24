@@ -1,18 +1,22 @@
-Z18 — Final de la página y estrellas (23/12)
+Z18 — Barra de pedido y horarios (24/12)
 
 SUBIR (los tres juntos): index.html, app.js y styles.css
 GitHub → Add file → Upload files → Commit. Este LEEME no hace falta subirlo.
-event-manager.js no cambia.
 
 QUÉ CAMBIA
-- La estrella de las fechas ahora queda arriba de la frase de cada título, sin pisarla.
-- La ☆ de favorita quedó debajo de la guirnalda de la tarjeta.
-- Horarios e información: más compacto; marca con «Hoy» el horario del día.
-  «Seguinos» y «Contacto» quedaron en un mismo cuadro.
-- Lo de abajo del todo: rediseñado, con «Ver el menú», redes en botones
-  y «Mi cuenta» cuando el cliente ya inició sesión.
+- Con algo en el carrito, el botón redondo pasa a ser una barra «Ver pedido» con
+  la cantidad y el total. Al agregar, la barra salta, el total va subiendo y
+  aparece «+$…». Con el carrito vacío queda el botón de siempre.
+- «Nuestros horarios» (abajo) sigue lo que guardes en el panel, incluidos los
+  días especiales de las próximas dos semanas. Si el panel no tiene horario
+  guardado, se ve como siempre.
+
+PARA PROBAR
+Agregá dos cosas y mirá la barra. En el panel cargá un día especial y recargá
+la web: tiene que aparecer abajo, en «Días especiales».
+La ficha de Google no se actualiza sola: los horarios de fiestas van aparte ahí.
 
 SI ALGO FALLA
 Volvé a subir los tres archivos de la entrega anterior.
 
-No lo probé en un celular real.
+No lo probé en un celular real ni con tu panel conectado (usé datos de prueba).

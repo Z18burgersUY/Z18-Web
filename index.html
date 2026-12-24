@@ -307,10 +307,12 @@
     <div class="grid gap-4 md:grid-cols-2">
       <div class="panel info-card">
         <h3 class="sub info-h"><svg class="ico" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><use href="#i-clock-r"/></svg>Nuestros horarios</h3>
-        <!-- data-dias: 0 = lunes … 6 = domingo. app.js marca con «Hoy» la fila que corresponde. Si cambian los horarios, cambiá también la tabla HORARIO de app.js. -->
+        <!-- data-dias: 0 = lunes … 6 = domingo. app.js marca con «Hoy» la fila que corresponde. Si desde el panel se guarda un horario o días especiales, app.js escribe esta tabla con eso. -->
+        <div class="hor-tabla">
         <p class="hor" data-dias="6,2,3"><span>Domingo, miércoles y jueves</span><b class="price-tag">20:00 a 23:00 hs</b></p>
         <p class="hor" data-dias="4,5"><span>Viernes y sábado</span><b class="price-tag">20:00 a 00:00 hs</b></p>
         <p class="hor" data-dias="0,1"><span>Lunes y martes</span><b class="price-tag cerrado">Cerrado</b></p>
+        </div>
       </div>
       <div class="panel info-card">
         <h3 class="sub info-h"><svg class="ico" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><use href="#i-location-dot"/></svg>Ubicación</h3>
@@ -379,6 +381,8 @@
   <button id="cartBtn" type="button" aria-label="Abrir carrito" class="btn-fire relative grid h-14 w-14 place-items-center rounded-full">
     <svg class="ico text-2xl" viewBox="0 0 576 512" aria-hidden="true" focusable="false"><use href="#i-cart-shopping"/></svg>
     <span id="badge" class="absolute -right-1 -top-1 hidden h-5 min-w-[1.25rem] place-items-center rounded-full bg-gold px-1 text-[11px] font-black text-black">0</span>
+    <span class="barra-txt" aria-hidden="true">Ver pedido</span>
+    <span class="barra-total" aria-hidden="true"></span>
   </button>
 </div>
 

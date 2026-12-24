@@ -565,6 +565,7 @@ const renderCart = () => {
   $('badge').classList.toggle('hidden', !c);
   $('badge').classList.toggle('grid', !!c);
   $('sub').textContent = $('total').textContent = money(total());
+  pintarBarra(c, total());
   $('clear').hidden = !c;
   pintarEntrega();                                    // sin productos no hay datos de entrega que pedir
   $('cartCuenta').textContent = c ? `${c} ${c === 1 ? 'producto' : 'productos'}` : '';
@@ -2606,6 +2607,7 @@ const aplicarHorario = () => {
   Object.keys(EXCEPCIONES).forEach(k => delete EXCEPCIONES[k]);
   if (h) h.excepciones.forEach(x => { EXCEPCIONES[x.fecha] = fusionarTurnos(turnosDeTexto(x.turnos)); });
   pintarEstadoLocal();
+  pintarTablaHorarios();
 };
 document.addEventListener('z18:horario', aplicarHorario);
 aplicarHorario();
@@ -2661,8 +2663,71 @@ ponerEdiciones();
   sectores.forEach(s => ojo.observe(s));
 })();
 
-/* «Hoy» en la tabla de horarios del final (hora de Montevideo) */
-(() => {
-  const marcar = () => { const d = diaDeSemana(Date.now()); document.querySelectorAll('#info .hor').forEach(f => f.classList.toggle('hoy', f.dataset.dias.split(',').includes(String(d)))); };
-  marcar(); document.addEventListener('visibilitychange', () => { if (!document.hidden) marcar(); });
-})();
+/* «Nuestros horarios» del final: sigue al panel (horario guardado y días especiales de las próximas dos semanas) y marca con «Hoy» la fila que corresponde.
+   Sin horario en el panel queda la tabla escrita en index.html. Es una función declarada porque aplicarHorario() la llama antes de llegar hasta acá. */
+function pintarTablaHorarios() {
+  const caja = document.querySelector('#info .hor-tabla');
+  if (!caja) return;
+  if (pintarTablaHorarios.escrita === undefined) pintarTablaHorarios.escrita = caja.innerHTML;
+  const h = window.Z18Stock && window.Z18Stock.horario();
+  const ahora = Date.now(), hoy = medianoche(ahora), dia = diaDeSemana(ahora);
+  const nodo = (tag, clase, texto) => { const e = document.createElement(tag); if (clase) e.className = clase; if (texto) e.textContent = texto; return e; };   // textContent: la nota la escribe una persona
+  const fila = (nombre, turnos, nota) => {
+    const p = nodo('p', nota ? 'hor con-nota' : 'hor'), b = nodo('b', turnos.length ? 'price-tag' : 'price-tag cerrado');
+    if (turnos.length) turnos.forEach(([a, c]) => b.append(nodo('span', 'turno', `${hhmm(a)} a ${hhmm(c)} hs`)));
+    else b.textContent = 'Cerrado';
+    p.append(nodo('span', 'dia', nombre), b);
+    if (nota) p.append(nodo('small', 'hor-nota', nota));
+    return p;
+  };
+  if (!h) caja.innerHTML = pintarTablaHorarios.escrita;
+  else {
+    // los días con el mismo horario van juntos (domingo primero, como está escrito en index.html); los cerrados, al final
+    const grupos = new Map();
+    [6, 0, 1, 2, 3, 4, 5].forEach(d => { const k = JSON.stringify(TURNOS[d]); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(d); });
+    const nombres = ds => { const n = ds.map(d => DIAS_LARGOS[d]); const t = n.length > 1 ? `${n.slice(0, -1).join(', ')} y ${n[n.length - 1]}` : n[0]; return t[0].toUpperCase() + t.slice(1); };
+    caja.replaceChildren(...[...grupos].sort(([a], [b]) => (a === '[]') - (b === '[]')).map(([k, ds]) => {
+      const p = fila(ds.length === 7 ? 'Todos los días' : nombres(ds), JSON.parse(k));
+      p.dataset.dias = ds.join(',');
+      return p;
+    }));
+  }
+  const desde = fechaIso(hoy), hasta = fechaIso(hoy + 13 * DIA_MS);
+  const especiales = Object.keys(EXCEPCIONES).filter(f => f >= desde && f <= hasta).sort();
+  if (!EXCEPCIONES[desde]) caja.querySelectorAll('.hor').forEach(f => f.classList.toggle('hoy', f.dataset.dias.split(',').includes(String(dia))));
+  if (especiales.length) {
+    caja.append(nodo('p', 'hor-titulo', 'Días especiales'));
+    especiales.forEach(f => {
+      const ms = Date.parse(`${f}T00:00:00-03:00`), nombre = DIAS_LARGOS[diaDeSemana(ms)];
+      const nota = h.excepciones.filter(x => x.fecha === f).map(x => x.nota).filter(Boolean).pop();
+      const p = fila(`${nombre[0].toUpperCase()}${nombre.slice(1)} ${f.slice(8)}/${f.slice(5, 7)}`, EXCEPCIONES[f], nota);
+      if (f === desde) p.classList.add('hoy');
+      caja.append(p);
+    });
+  }
+}
+pintarTablaHorarios();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pintarTablaHorarios(); });
+
+/* ═══ BARRA DE PEDIDO: con productos en el carrito, el botón redondo pasa a ser una barra «N · Ver pedido · $total» ═══
+   Es el mismo #cartBtn (mismos toques y animaciones de las fechas). Al subir el total, el número cuenta y salta «+$…». */
+function pintarBarra(c, t) {
+  const b = document.getElementById('cartBtn'), num = b && b.querySelector('.barra-total');
+  if (!num) return;
+  const antes = pintarBarra.total; pintarBarra.total = t;
+  document.body.classList.toggle('con-barra', c > 0);
+  b.setAttribute('aria-label', c ? `Ver pedido: ${c} ${c === 1 ? 'producto' : 'productos'}, ${money(t)}` : 'Abrir carrito');
+  cancelAnimationFrame(pintarBarra.cuadro);
+  if (antes === undefined || t <= antes || matchMedia('(prefers-reduced-motion: reduce)').matches) { num.textContent = money(t); return; }
+  const t0 = performance.now(), paso = ahora => {
+    const k = Math.min(1, (ahora - t0) / 450);
+    num.textContent = money(Math.round(antes + (t - antes) * (1 - Math.pow(1 - k, 3))));
+    if (k < 1) pintarBarra.cuadro = requestAnimationFrame(paso);
+  };
+  pintarBarra.cuadro = requestAnimationFrame(paso);
+  b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
+  const mas = document.createElement('span');
+  mas.className = 'barra-mas'; mas.setAttribute('aria-hidden', 'true'); mas.textContent = `+${money(t - antes)}`;
+  b.append(mas);
+  setTimeout(() => mas.remove(), 900);
+}
