@@ -71,6 +71,6 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;         // Firebase, Google Fonts, Unsplash…: los maneja el navegador
   if (url.pathname.endsWith('/sw.js')) return;             // este archivo lo pide el navegador directo, siempre fresco
-  const nucleo = req.mode === 'navigate' || url.pathname.endsWith('/') || /\.(html|css|webmanifest)$/.test(url.pathname) || /\/(app|cocina|stock|event-manager)\.js$/.test(url.pathname);
+  const nucleo = req.mode === 'navigate' || url.pathname.endsWith('/') || /\.(html|css|webmanifest)$/.test(url.pathname) || /\/(app|cocina|stock|event-manager|burger3d)\.js$/.test(url.pathname);
   event.respondWith(nucleo ? redPrimero(req, event) : guardadoYActualiza(req, event));
 });

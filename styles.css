@@ -1863,3 +1863,75 @@ body.con-barra #cartBtn.bump { animation: barra-salta .5s cubic-bezier(.3, .7, .
 body.con-barra #cartBtn { transform: none !important; }   /* los temas agrandan el botón redondo cuando llega el adorno: en la barra eso la sacaba de la pantalla (el salto usa «translate») */
 @media (prefers-reduced-motion: reduce) { body.con-barra #cartBtn.bump, .barra-mas { animation: none; } .barra-mas { display: none; } }
 
+/* ───────── Ficha de la hamburguesa (3D) ───────── */
+.con-ficha .photo, .con-ficha h3 { cursor: pointer; }
+.ficha-abrir { position: absolute; right: .75rem; top: 1.75rem; z-index: 3; display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: 0 .9rem 0 .75rem; border-radius: 9999px; border: 1px solid rgb(255 255 255 / .28); background: rgb(12 9 8 / .74); color: #fff; font-size: .78rem; font-weight: 800; letter-spacing: .02em; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.photo .tag ~ .ficha-abrir { top: 3.25rem; }
+.ficha-abrir svg { width: 1.15rem; height: 1.15rem; fill: #ffc933; }
+.ficha-abrir:hover { border-color: rgb(var(--z-fire)); }
+
+#ficha { position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 34rem; height: 94dvh; max-height: 94dvh; padding: 0; border: 1px solid var(--z-border); border-bottom: 0; border-radius: 1.4rem 1.4rem 0 0; background: var(--z-card); color: var(--z-ink); overflow: hidden; }
+#ficha[open] { animation: ficha-sube .32s cubic-bezier(.2, .8, .2, 1); }
+#ficha::backdrop { background: rgb(0 0 0 / .72); }
+.ficha-caja { display: flex; flex-direction: column; height: 100%; }
+.ficha-escena { position: relative; flex: 0 0 auto; height: 44dvh; min-height: 15rem; overflow: hidden; background: radial-gradient(ellipse at 50% 46%, color-mix(in srgb, rgb(var(--z-fire)) 24%, #1c120c) 0%, #140e0b 48%, #080706 100%); transition: height .35s ease; color: #fff; }
+.ficha-escena.separada { height: 58dvh; }
+.ficha-3d, .ficha-foto { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ficha-foto { object-fit: cover; }
+.ficha-3d:focus-visible { outline: 2px solid rgb(var(--z-gold)); outline-offset: -3px; }
+.b3d-lienzo { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.b3d-lienzo:active { cursor: grabbing; }
+.b3d-rotulos { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.b3d-rotulos span { position: absolute; top: 0; right: .7rem; max-width: 40%; font-size: .7rem; font-weight: 700; line-height: 1.1; text-align: right; white-space: nowrap; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
+.ficha-escena[data-modo="foto"] .ficha-3d { visibility: hidden; }
+.ficha-escena[data-modo="cargando"] .ficha-foto { filter: brightness(.55) blur(2px); }
+.ficha-cargando { position: absolute; inset: auto 0 4rem; text-align: center; font-size: .85rem; font-weight: 700; text-shadow: 0 1px 6px #000; pointer-events: none; }
+.ficha-escena:not([data-modo="cargando"]) .ficha-cargando { display: none; }
+.ficha-pista { position: absolute; left: 0; right: 0; top: .9rem; text-align: center; font-size: .72rem; font-weight: 600; color: rgb(255 255 255 / .7); pointer-events: none; transition: opacity .4s; }
+.ficha-escena:not([data-modo="3d"]) .ficha-pista, .ficha-escena.tocada .ficha-pista, .ficha-escena.separada .ficha-pista { opacity: 0; }
+.ficha-vistas { position: absolute; left: .75rem; bottom: .75rem; display: flex; gap: .5rem; }
+.ficha-vistas button { min-height: 2.5rem; padding: 0 .95rem; border-radius: 9999px; border: 1px solid rgb(255 255 255 / .25); background: rgb(10 8 7 / .7); color: #fff; font-size: .78rem; font-weight: 800; }
+.ficha-vistas button[data-f="capas"][aria-pressed="true"] { background: rgb(var(--z-gold)); border-color: rgb(var(--z-gold)); color: #111; }
+.ficha-escena.separada .ficha-aviso, .ficha-escena.sin-3d [data-f="capas"], .ficha-escena.sin-3d .ficha-aviso, .ficha-escena[data-modo="foto"] .ficha-aviso { display: none; }
+.ficha-aviso { position: absolute; left: 0; right: 0; top: 2rem; text-align: center; font-size: .62rem; color: rgb(255 255 255 / .5); pointer-events: none; }
+.ficha-cerrar { position: absolute; top: .6rem; right: .6rem; z-index: 2; width: 2.5rem; height: 2.5rem; border-radius: 9999px; border: 1px solid rgb(255 255 255 / .25); background: rgb(10 8 7 / .7); color: #fff; font-weight: 800; }
+.ficha-lado { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.ficha-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1rem 1.1rem 1.2rem; }
+.ficha-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.ficha-cab h3 { font-size: 1.3rem; font-weight: 800; line-height: 1.2; }
+#fichaTitulo:focus { outline: none; }
+.ficha-desc { margin-top: .35rem; font-size: .85rem; line-height: 1.5; color: var(--z-muted); }
+.ficha-grupo { margin-top: 1.1rem; min-width: 0; }
+.ficha-grupo legend { margin-bottom: .55rem; font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.ficha-grupo legend small { margin-left: .35rem; font-size: .7rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--z-muted2); }
+.ficha-grupo > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ficha-chip { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; padding: 0 .95rem; border-radius: 9999px; border: 1.5px solid var(--z-hairline); background: var(--z-chip); color: var(--z-ink); font-size: .84rem; font-weight: 700; transition: border-color .15s, background-color .15s, opacity .15s, transform .1s; }
+.ficha-chip:active { transform: scale(.95); }
+.ficha-trae .ficha-chip::before { content: '✓'; font-weight: 900; color: rgb(var(--z-fire)); }
+.ficha-trae .ficha-chip[aria-pressed="false"] { border-style: dashed; background: transparent; color: var(--z-muted2); }
+.ficha-trae .ficha-chip[aria-pressed="false"]::before { content: '✕'; color: var(--z-muted2); }
+.ficha-trae .ficha-chip[aria-pressed="false"] span { text-decoration: line-through; }
+.ficha-extras .ficha-chip::before { content: '+'; font-size: 1.05rem; font-weight: 900; color: rgb(var(--z-fire)); }
+.ficha-extras .ficha-chip b { font-size: .78rem; color: var(--z-muted2); }
+.ficha-extras .ficha-chip[aria-pressed="true"] { border-color: rgb(var(--z-fire)); background: rgb(var(--z-fire) / .16); }
+.ficha-extras .ficha-chip[aria-pressed="true"]::before { content: '✓'; font-size: .9rem; }
+.ficha-extras .ficha-chip[aria-pressed="true"] b { color: var(--z-ink); }
+.ficha-nota { display: block; margin-top: 1.1rem; font-size: .8rem; font-weight: 700; }
+.ficha-nota input { display: block; width: 100%; min-height: 2.9rem; margin-top: .4rem; padding: 0 .9rem; border-radius: .8rem; border: 1px solid var(--z-hairline); background: var(--z-input); color: var(--z-ink); font-size: 1rem; font-weight: 500; }
+.ficha-pie { display: flex; flex: 0 0 auto; align-items: center; gap: .75rem; padding: .7rem 1.1rem calc(.7rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--z-border); background: var(--z-card); }
+.ficha-agregar { flex: 1; min-height: 3.1rem; border-radius: .9rem; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.ficha-agregar:disabled { opacity: .5; }
+.linea-extras { margin-top: .2rem; font-size: .75rem; font-weight: 600; line-height: 1.35; color: var(--z-muted); overflow-wrap: anywhere; }
+@keyframes ficha-sube { from { transform: translateY(2.5rem); opacity: 0; } }
+
+/* pantallas anchas (o el celular acostado): el 3D a un lado y las opciones al otro */
+@media (min-width: 800px), (orientation: landscape) and (min-width: 600px) {
+  #ficha { inset: 0; margin: auto; max-width: min(62rem, calc(100vw - 2rem)); height: min(40rem, calc(100dvh - 2rem)); border-bottom: 1px solid var(--z-border); border-radius: 1.4rem; }
+  .ficha-caja { flex-direction: row; }
+  .ficha-escena, .ficha-escena.separada { flex: 1 1 56%; height: auto; min-height: 0; }
+  .ficha-lado { flex: 1 1 44%; min-width: 0; }
+  .ficha-scroll { padding-top: 1.4rem; }
+  .ficha-cab { padding-right: 2.6rem; }
+  .ficha-cerrar { top: .8rem; right: .8rem; border-color: var(--z-hairline); background: var(--z-chip); color: var(--z-ink); }
+}
+@media (prefers-reduced-motion: reduce) { #ficha[open] { animation: none; } .ficha-escena, .ficha-chip { transition: none; } }

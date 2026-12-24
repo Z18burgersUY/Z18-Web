@@ -1,22 +1,30 @@
-Z18 — Barra de pedido y horarios (24/12)
+Z18 · La hamburguesa en 3D
+==========================
 
-SUBIR (los tres juntos): index.html, app.js y styles.css
-GitHub → Add file → Upload files → Commit. Este LEEME no hace falta subirlo.
+SUBIR A GITHUB (los 4 juntos, en la misma subida):
+  · app.js
+  · styles.css
+  · sw.js
+  · burger3d.js   ← archivo NUEVO, va al lado de app.js
+index.html no cambia.
 
 QUÉ CAMBIA
-- Con algo en el carrito, el botón redondo pasa a ser una barra «Ver pedido» con
-  la cantidad y el total. Al agregar, la barra salta, el total va subiendo y
-  aparece «+$…». Con el carrito vacío queda el botón de siempre.
-- «Nuestros horarios» (abajo) sigue lo que guardes en el panel, incluidos los
-  días especiales de las próximas dos semanas. Si el panel no tiene horario
-  guardado, se ve como siempre.
+  · En las hamburguesas, sus combos y la Z-Junior hay un botón «Ver en 3D» sobre la foto
+    (también se abre tocando la foto o el nombre).
+  · Se gira con el dedo, se acerca con dos dedos y «Separar capas» muestra qué trae.
+  · Se pueden sacar ingredientes (salen como «SIN ...») y sumar extras.
+  · El pedido de WhatsApp y las notas de cocina dicen cómo va cada hamburguesa.
+  · «Agregar al Carrito» sigue igual, de un toque.
 
-PARA PROBAR
-Agregá dos cosas y mirá la barra. En el panel cargá un día especial y recargá
-la web: tiene que aparecer abajo, en «Días especiales».
-La ficha de Google no se actualiza sola: los horarios de fiestas van aparte ahí.
+PARA TENER EN CUENTA
+  · El 3D es un dibujo ilustrativo hecho según la descripción, no un escaneo de sus
+    hamburguesas. La foto real queda a un toque («Ver foto»).
+  · Si cambian una descripción desde el panel, el 3D la sigue (por ejemplo, si sacan
+    «jamón» del texto, deja de aparecer).
+  · Sacar un ingrediente NO baja el precio. Si no quieren permitirlo, avisen y lo saco.
+  · «Pedir de nuevo» repite los productos, pero no los «SIN ...» del pedido anterior.
 
-SI ALGO FALLA
-Volvé a subir los tres archivos de la entrega anterior.
-
-No lo probé en un celular real ni con tu panel conectado (usé datos de prueba).
+DESPUÉS DE SUBIR (en un celular)
+  1. Abran la web, toquen «Ver en 3D» en The Bunker y gírenla.
+  2. Saquen un ingrediente, agreguen y miren el carrito.
+  Si ven la web vieja, ciérrenla y ábranla de nuevo.
