@@ -462,30 +462,43 @@ const avisarAgotados = () => {                          // true = no se puede en
 let cart = {};                                                     // { nombre: cantidad }
 try { cart = JSON.parse(localStorage.getItem('z18-cart')) || {}; } catch (e) { cart = {}; }
 PRICE['Mejora de papas: cheddar y bacon'] = 50;      // se agrega antes de limpiar: si no, al recargar la página se perdía del carrito
+const GUSTO_PREFIJO = 'Gusto: ', PRECIO_GUSTO = 90;      // los gustos de pizzeta («Agregá gustos · $90 c/u»): cada uno es un renglón del carrito
+MENU.gustos.forEach(g => { PRICE[GUSTO_PREFIJO + g] = PRECIO_GUSTO; });
 Object.keys(cart).forEach(n => { if (PRICE[n] === undefined || !(cart[n] > 0)) delete cart[n]; });   // descarta productos que ya no existen
 
-/* ── CÓMO VA CADA HAMBURGUESA (lo que se elige en la ficha) ─────────────────────────────────────────────────────
-   En el carrito cada extra sigue siendo su renglón de siempre (mismo precio, stock, total y panel). Acá solo se anota A CUÁL hamburguesa va
-   y qué se le saca, para mostrarlo en el carrito y escribirlo en el pedido: detalles = [{ base, extras: [], sin: [], nota }], uno por unidad. */
+/* ── CÓMO VA CADA HAMBURGUESA O PIZZETA (lo que se elige en la ficha) ─────────────────────────────────────────────────────
+   En el carrito cada extra o gusto pago es un renglón (con su precio, total y panel). Acá solo se anota A CUÁL va
+   y qué se le saca, para mostrarlo en el carrito y escribirlo en el pedido: detalles = [{ base, extras: [], sin: [], nota }], uno por unidad.
+   En las pizzetas además: pz (cuántas trae: 1 o 2), en (a cuál pizzeta va cada gusto de extras), incluye y faltan (gustos de la promo) y bebida. */
 const DET_KEY = 'z18-detalles';
 let detalles = [];
 try {
   const textos = a => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string').map(x => x.slice(0, 60));
-  detalles = (JSON.parse(localStorage.getItem(DET_KEY)) || []).filter(d => d && typeof d.base === 'string').map(d => ({ base: d.base, extras: textos(d.extras), sin: textos(d.sin), nota: String(d.nota || '').slice(0, 60) }));
+  detalles = (JSON.parse(localStorage.getItem(DET_KEY)) || []).filter(d => d && typeof d.base === 'string').map(d => ({ base: d.base, extras: textos(d.extras), sin: textos(d.sin), nota: String(d.nota || '').slice(0, 60),
+    pz: d.pz === 1 || d.pz === 2 ? d.pz : 0, en: (Array.isArray(d.en) ? d.en : []).map(i => (i === 1 ? 1 : 0)), incluye: textos(d.incluye), faltan: Math.min(3, Math.max(0, d.faltan | 0)), bebida: String(d.bebida || '').slice(0, 30) }));
 } catch (e) { detalles = []; }
 // Que las anotaciones nunca digan más de lo que hay en el carrito (se quitaron unidades, se vació, se agotó…)
 const ajustarDetalles = () => {
   const visto = {}, usado = {};
   detalles = detalles.filter(d => (visto[d.base] = (visto[d.base] || 0) + 1) <= (cart[d.base] || 0));
-  detalles.forEach(d => { d.extras = d.extras.filter(x => (usado[x] = (usado[x] || 0) + 1) <= (cart[x] || 0)); });
-  detalles = detalles.filter(d => d.extras.length || d.sin.length || d.nota);
+  detalles.forEach(d => {
+    const quedan = d.extras.map((x, k) => [x, (d.en || [])[k] || 0]).filter(([x]) => (usado[x] = (usado[x] || 0) + 1) <= (cart[x] || 0));
+    d.extras = quedan.map(g => g[0]); d.en = quedan.map(g => g[1]);
+  });
+  detalles = detalles.filter(d => d.extras.length || d.sin.length || d.nota || (d.incluye || []).length || d.faltan || d.bebida);
   try { localStorage.setItem(DET_KEY, JSON.stringify(detalles)); } catch (e) {}
 };
 // Las anotaciones de un producto, juntando las iguales: [{ q, texto }]
+const gustosDe = d => {                                               // qué lleva cada pizzeta: los incluidos y los pagos
+  const porPizzeta = Array.from({ length: d.pz }, (_, i) => [...(i ? [] : d.incluye || []), ...d.extras.filter((x, k) => ((d.en || [])[k] || 0) === i).map(x => x.replace(GUSTO_PREFIJO, ''))]);
+  if (d.pz === 1) return porPizzeta[0].length ? `con ${porPizzeta[0].join(' + ')}` : '';
+  return porPizzeta.some(g => g.length) ? porPizzeta.map((g, i) => `${i + 1}ª ${g.length ? `con ${g.join(' + ')}` : 'sin gustos'}`).join(' | ') : '';
+};
 const detallesDe = n => {
   const m = new Map();
   detalles.filter(d => d.base === n).forEach(d => {
-    const texto = [d.sin.map(x => `SIN ${x.toLowerCase()}`).join(', '), d.extras.length ? `con ${d.extras.join(' + ')}` : '', d.nota ? `«${d.nota}»` : ''].filter(Boolean).join(' · ');
+    const texto = [d.sin.map(x => `SIN ${x.toLowerCase()}`).join(', '), d.pz ? gustosDe(d) : d.extras.length ? `con ${d.extras.join(' + ')}` : '',
+      d.faltan ? `${d.faltan} gusto${d.faltan === 1 ? '' : 's'} sin elegir` : '', d.bebida ? `bebida: ${d.bebida}` : '', d.nota ? `«${d.nota}»` : ''].filter(Boolean).join(' · ');
     m.set(texto, (m.get(texto) || 0) + 1);
   });
   return [...m].map(([texto, q]) => ({ q, texto }));
@@ -556,7 +569,7 @@ const updateSend = () => { $('send').href = count() ? waRaw(orderText()) : '#'; 
 // Miniatura de un producto (carrito y «Pedir de nuevo»): su foto del menú, o el ícono si no tiene
 const IM_DE = {};
 ['burgers', 'combos', 'milas', 'pizzas', 'promos', 'kids', 'minutas', 'drinks'].forEach(c => (MENU[c] || []).forEach(it => { IM_DE[it.n] = it.im; }));
-const mini = n => { const im = IM_DE[n.replace(REWARD_SUFFIX, '')]; return `${ico('burger')}${im ? `<img src="${imgUrl(im)}" alt="" decoding="async" onerror="this.remove()">` : ''}`; };
+const mini = n => { const im = IM_DE[n.replace(REWARD_SUFFIX, '')]; return `${ico(n.startsWith(GUSTO_PREFIJO) || ['pizzas', 'promos'].includes(CATEGORY_OF[n]) ? 'pizza-slice' : 'burger')}${im ? `<img src="${imgUrl(im)}" alt="" decoding="async" onerror="this.remove()">` : ''}`; };
 const line = ([n, q]) => `
   <div class="linea">
     <span class="mini" aria-hidden="true">${mini(n)}</span>
@@ -2772,11 +2785,29 @@ function pintarBarra(c, t) {
   setTimeout(() => mas.remove(), 900);
 }
 
-/* ═══ FICHA DE LA HAMBURGUESA: se abre al tocar la foto, el nombre o «Ver en 3D» ═══
-   La hamburguesa en 3D (burger3d.js, que se baja recién acá) se arma con lo que dice la descripción de la tarjeta,
-   así que respeta los cambios hechos desde el panel. Se puede girar, separar en capas, sacar ingredientes y sumar extras. */
+
+/* ═══ FICHA DE LA HAMBURGUESA Y DE LA PIZZETA: se abre al tocar la foto, el nombre o «Ver en 3D» ═══
+   El modelo 3D (burger3d.js, que se baja recién acá) se arma con lo que dice la descripción de la tarjeta,
+   así que respeta los cambios hechos desde el panel. Se puede girar, separar en capas, sacar ingredientes y sumar extras o gustos. */
 (() => {
-  const GRILLAS = '#burgersGrid .menu-card, #combosGrid .menu-card, #kidsGrid .menu-card';
+  const GRILLAS = '#burgersGrid .menu-card, #combosGrid .menu-card, #kidsGrid .menu-card, #pizzasGrid .menu-card, #promosGrid .menu-card';
+
+  /* ── pizzetas: cómo se dibuja cada gusto [tipo de capa, orden, cómo se reconoce en una descripción] ── */
+  const GUSTOS = {
+    'Extra muzzarella': ['muzzaExtra', 1, /extra\s+m[ou]zz?arella|doble\s+m[ou]zz?a/i],
+    'Papas fritas': ['papasFritas', 2, /papas/i],
+    'Jamón cocido': ['jamonTrozos', 3, /jam[oó]n/i],
+    'Panceta ahumada': ['pancetaTrozos', 4, /panceta|bacon/i],
+    'Morrón asado': ['morron', 5, /morr[oó]n/i],
+    'Cebolla caramelizada': ['cebollaPizza', 6, /cebolla/i],
+    'Huevo frito (4 unidades)': ['huevos', 7, /huevo/i],
+    'Aceitunas verdes': ['aceitunas', 8, /aceituna/i]
+  };
+  // Las promos que se arman: cuántas pizzetas, cuántos gustos vienen incluidos y qué bebida se elige
+  const PROMOS = {
+    'Súper Promo Pizzeta': { pizzetas: 1, incluidos: 3, bebidas: [] },
+    'Súper Promo Dupla': { pizzetas: 2, incluidos: 0, bebidas: [['Coca-Cola 1,5 L', 'Coca-Cola 1.5 L'], ['2 Smith44', 'Smith44 (473 ml)']] }     // [cómo se escribe, producto de la carta]
+  };
   const nombreDe = caja => { const b = caja && caja.querySelector('[data-add]'); return b ? decodeURIComponent(b.dataset.add) : ''; };
   const textoDe = caja => { const h = caja && caja.querySelector('h3'), p = h && h.parentElement.nextElementSibling; return p && p.tagName === 'P' ? p.textContent : ''; };
   const titulo = caja => caja.querySelector('h3').textContent.trim();
@@ -2788,7 +2819,12 @@ function pintarBarra(c, t) {
     return [...document.querySelectorAll('#burgersGrid .menu-card')].find(c => titulo(c).toLowerCase() === buscada) || null;
   };
   const datos = caja => {
-    const n = nombreDe(caja), base = n && n in PRICE ? baseDe(caja) : null;
+    const n = nombreDe(caja);
+    if (caja.closest('#pizzasGrid, #promosGrid')) {
+      const promo = caja.closest('#promosGrid') ? PROMOS[n] : { pizzetas: 1, incluidos: 0, bebidas: [] };
+      return n && n in PRICE && promo ? { n, caja, base: caja, promo } : null;
+    }
+    const base = n && n in PRICE ? baseDe(caja) : null;
     if (!base) return null;
     if (caja.closest('#kidsGrid') && !/medall|hamburg|\bres\b/i.test(textoDe(base))) return null;
     return { n, caja, base };
@@ -2857,8 +2893,10 @@ function pintarBarra(c, t) {
         <div class="ficha-scroll">
           <div class="ficha-cab"><h3 id="fichaTitulo" tabindex="-1" autofocus></h3><span class="price-tag"></span></div>
           <p class="ficha-desc"></p>
+          <fieldset class="ficha-grupo ficha-cuales" hidden><legend>Armá cada una</legend><div></div></fieldset>
           <fieldset class="ficha-grupo ficha-trae"><legend>Trae <small>tocá para sacar</small></legend><div></div></fieldset>
           <fieldset class="ficha-grupo ficha-extras"><legend>Sumale <small>caen arriba</small></legend><div></div></fieldset>
+          <fieldset class="ficha-grupo ficha-bebida" hidden><legend>Bebida <small>elegí una</small></legend><div></div></fieldset>
           <label class="ficha-nota"><span>¿Algo más para la cocina? (opcional)</span><input type="text" maxlength="60" placeholder="Ej.: la carne bien cocida" autocomplete="off"></label>
         </div>
         <div class="ficha-pie">
@@ -2872,14 +2910,65 @@ function pintarBarra(c, t) {
   const en = s => ficha.querySelector(s);
   const escena = en('.ficha-escena'), caja3d = en('.ficha-3d'), foto = en('.ficha-foto');
   let actual = '', q = 1, rec = null, visor = null, turno = 0, fallo3d = false;
+  let P = null;                         // si es una pizzeta: { pizzetas, incluidos, bebidas, queso, trae, gustos: [[…], […]], cual, bebida }
+  // Los dos papeles de la caja (blanco con lunares negros y ajedrez azul): se van alternando; en la Dupla, uno cada pizzeta
+  const PAPELES = ['puntos', 'cuadros'];
+  let vez = 0, espera = null;
+  const papelDe = () => PAPELES[(P.papel + P.cual) % 2];
   const sinElegidos = () => [...ficha.querySelectorAll('.ficha-trae [aria-pressed="false"]')].map(b => b.dataset.v);
   const extrasElegidos = () => [...ficha.querySelectorAll('.ficha-extras [aria-pressed="true"]')].map(b => b.dataset.v);
   const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /* ── pizzetas: qué capas, qué se cobra ── */
+  const recetaPizza = (nombre, desc) => {
+    const todo = `${nombre} ${desc}`;
+    return {
+      queso: /m[ou]zz?a/i.test(todo) && !/s[oó]lo salsa/i.test(nombre),
+      trae: Object.keys(GUSTOS).filter(g => GUSTOS[g][2].test(todo))
+    };
+  };
+  const capasPizza = () => {
+    const p = `p${P.cual}-`, lista = [{ id: p + 'masa', tipo: 'masaPizza', nombre: 'Masa' }, { id: p + 'salsa', tipo: P.queso ? 'salsaBajoQueso' : 'salsaPizza', nombre: 'Salsa' }];
+    if (P.queso) lista.push({ id: p + 'muzza', tipo: 'muzzaPizza', nombre: 'Muzzarella' });
+    const sin = sinElegidos();
+    [...new Set([...P.trae.filter(g => !sin.includes(g)), ...P.gustos[P.cual]])].filter(g => GUSTOS[g]).sort((a, b) => GUSTOS[a][1] - GUSTOS[b][1])
+      .forEach(g => lista.push({ id: p + GUSTOS[g][0], tipo: GUSTOS[g][0], nombre: g.replace(/\s*\(.*\)$/, '') }));
+    return lista;
+  };
+  const capas = () => P ? capasPizza() : capasDe(rec, sinElegidos(), extrasElegidos());
+  // los gustos que se cobran (los incluidos en la promo no): [{ x: renglón del carrito, i: en cuál pizzeta }]
+  const gustosPagos = () => P.gustos.slice(0, P.pizzetas).flatMap((lista, i) => lista.slice(i ? 0 : P.incluidos).map(g => ({ x: GUSTO_PREFIJO + g, i })));
+  const loPagado = () => P ? gustosPagos().map(g => g.x) : extrasElegidos();
+  const faltaBebida = () => !!P && !P.bebida && P.bebidas.some(([, prod]) => !sinStock(prod));
+
+  const pintarGustos = () => {
+    const lista = P.gustos[P.cual], libres = P.cual ? 0 : P.incluidos;
+    ficha.querySelectorAll('.ficha-extras .ficha-chip').forEach(c => {
+      const k = lista.indexOf(c.dataset.v), incluido = k >= 0 ? k < libres : lista.length < libres;
+      c.setAttribute('aria-pressed', String(k >= 0));
+      c.querySelector('b').textContent = incluido ? 'incluido' : `+${money(PRECIO_GUSTO)}`;
+    });
+    const quedan = libres - lista.length;
+    en('.ficha-extras legend small').textContent = libres
+      ? (quedan > 0 ? `te queda${quedan === 1 ? '' : 'n'} ${quedan} incluido${quedan === 1 ? '' : 's'}` : `${libres} incluidos ✓ · los demás +${money(PRECIO_GUSTO)}`)
+      : `${money(PRECIO_GUSTO)} c/u${P.pizzetas > 1 ? ` · para la ${P.cual + 1}ª` : ''}`;
+    ficha.querySelectorAll('.ficha-cuales .ficha-chip').forEach(c => {
+      const i = +c.dataset.pz, n = P.gustos[i].length;
+      c.setAttribute('aria-pressed', String(i === P.cual));
+      c.querySelector('b').textContent = n ? `${n} gusto${n === 1 ? '' : 's'}` : 'sin gustos';
+    });
+  };
+  const pintarBebida = () => ficha.querySelectorAll('.ficha-bebida .ficha-chip').forEach(c => {
+    const prod = P.bebidas.find(b => b[0] === c.dataset.beb)[1], no = sinStock(prod);
+    if (no && P.bebida === c.dataset.beb) P.bebida = '';
+    c.disabled = no; c.querySelector('b').textContent = no ? 'agotada' : '';
+    c.setAttribute('aria-pressed', String(P.bebida === c.dataset.beb));
+  });
+
   const pintarTotal = () => {
     en('.paso b').textContent = q;
-    const t = q * (PRICE[actual] + extrasElegidos().reduce((s, x) => s + PRICE[x], 0)), no = sinStock(actual), b = en('.ficha-agregar');
-    b.textContent = no ? 'Agotado por ahora' : `Agregar · ${money(t)}`;
+    const t = q * (PRICE[actual] + loPagado().reduce((s, x) => s + PRICE[x], 0)), no = sinStock(actual), b = en('.ficha-agregar');
+    b.textContent = no ? 'Agotado por ahora' : faltaBebida() ? `Elegí la bebida · ${money(t)}` : `Agregar · ${money(t)}`;
     b.disabled = no;
   };
   const modo = m => {                                                  // 'cargando' | '3d' | 'foto'
@@ -2905,8 +2994,8 @@ function pintarBarra(c, t) {
       if (mio !== turno || !ficha.open) return;                        // se cerró (o se abrió otra) mientras bajaba
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));   // que la ventana ya se vea antes de armar las formas
       if (mio !== turno || !ficha.open) return;
-      visor = window.Z18Burger3D.crear(caja3d, { quieto: quieto(), alPerder: sinTresD });
-      visor.poner(capasDe(rec, sinElegidos(), extrasElegidos()));
+      visor = window.Z18Burger3D.crear(caja3d, { quieto: quieto(), alPerder: sinTresD, pizza: !!P, papel: P ? papelDe() : undefined });
+      visor.poner(capas());
       if (escena.dataset.modo !== 'foto') modo('3d');
     } catch (e) {
       console.warn('Z18 · sin 3D:', e && e.message);
@@ -2922,17 +3011,18 @@ function pintarBarra(c, t) {
   };
   const abrir = d => {
     if (!ficha.showModal || ficha.open) return;
-    actual = d.n; q = 1; rec = receta(textoDe(d.base));
+    actual = d.n; q = 1;
+    P = d.promo ? { ...d.promo, ...recetaPizza(d.n, textoDe(d.base)), gustos: [[], []], cual: 0, bebida: '', papel: vez++ % 2 } : null;
+    rec = P ? null : receta(textoDe(d.base));
     // la foto de la tarjeta; si todavía no llegó (carga perezosa), se pide ya y entra cuando llegue
     const img = d.caja.querySelector('.photo img');
     const tomarFoto = () => { const s = img ? img.getAttribute('src') || '' : ''; if (!s || s.startsWith('data:image/gif')) return false; foto.src = s; return true; };
     foto.removeAttribute('src');
+    if (espera) { espera.disconnect(); espera = null; }
     if (!tomarFoto() && img) {
-      const alLlegar = () => {
-        if (actual !== d.n || !ficha.open) return img.removeEventListener('load', alLlegar);
-        if (tomarFoto()) { img.removeEventListener('load', alLlegar); modo(escena.dataset.modo); }
-      };
-      img.addEventListener('load', alLlegar);
+      // se mira el src y no el «load»: una foto perezosa fuera de la pantalla recibe su src pero no se carga
+      espera = new MutationObserver(() => { if (actual === d.n && ficha.open && tomarFoto()) { espera.disconnect(); espera = null; modo(escena.dataset.modo); } });
+      espera.observe(img, { attributes: true, attributeFilter: ['src'] });
       const s = img.getAttribute('src') || '';
       if (s.includes('#')) pedirFoto(s.split('#')[1], 'high');
     }
@@ -2941,15 +3031,27 @@ function pintarBarra(c, t) {
     en('.ficha-cab .price-tag').textContent = money(PRICE[actual]);
     en('.ficha-desc').textContent = d.caja === d.base ? textoDe(d.base) : `${textoDe(d.caja)}. La hamburguesa: ${textoDe(d.base)}`;
     caja3d.setAttribute('aria-label', `Modelo 3D ilustrativo de ${titulo(d.caja)}. Con las flechas se gira.`);
-    const sacables = rec.hay.slice().sort((a, b) => b.orden - a.orden);
+    en('.ficha-cargando').textContent = `Armando tu ${P ? 'pizzeta' : 'hamburguesa'}…`;
+    const sacables = P ? P.trae.map(g => ({ nombre: g })) : rec.hay.slice().sort((a, b) => b.orden - a.orden);
     en('.ficha-trae > div').replaceChildren(...sacables.map(i => chip(i.nombre, i.nombre, 0, true)));
     en('.ficha-trae').hidden = !sacables.length;
-    const extras = [...document.querySelectorAll('#extrasList [data-add]')].filter(b => !b.closest('[hidden]'))
-      .map(b => decodeURIComponent(b.dataset.add)).filter(x => x in PRICE && !sinStock(x));
-    en('.ficha-extras > div').replaceChildren(...extras.map(x => chip(x, x, PRICE[x], false)));
+    const extras = P ? MENU.gustos.filter(g => GUSTO_PREFIJO + g in PRICE)
+      : [...document.querySelectorAll('#extrasList [data-add]')].filter(b => !b.closest('[hidden]'))
+        .map(b => decodeURIComponent(b.dataset.add)).filter(x => x in PRICE && !sinStock(x));
+    en('.ficha-extras > div').replaceChildren(...extras.map(x => chip(x, x, P ? PRECIO_GUSTO : PRICE[x], false)));
     en('.ficha-extras').hidden = !extras.length;
+    en('.ficha-extras legend').firstChild.textContent = P ? 'Gustos ' : 'Sumale ';
+    en('.ficha-extras legend small').textContent = 'caen arriba';
+    const opcion = (dato, v, texto) => { const c = chip(v, texto, 0, false), b = document.createElement('b'); c.classList.add('ficha-opcion'); delete c.dataset.v; c.dataset[dato] = v; c.append(b); return c; };
+    en('.ficha-cuales > div').replaceChildren(...(P && P.pizzetas > 1 ? [opcion('pz', '0', '1ª pizzeta'), opcion('pz', '1', '2ª pizzeta')] : []));
+    en('.ficha-cuales').hidden = !(P && P.pizzetas > 1);
+    en('.ficha-bebida > div').replaceChildren(...(P ? P.bebidas.map(([b]) => opcion('beb', b, b)) : []));
+    en('.ficha-bebida').hidden = !(P && P.bebidas.length);
+    if (P) { pintarGustos(); pintarBebida(); }
     en('.ficha-nota input').value = '';
+    en('.ficha-nota input').placeholder = P ? 'Ej.: bien cocida, cortada en 8' : 'Ej.: la carne bien cocida';
     escena.classList.remove('separada', 'sin-3d', 'tocada');
+    escena.classList.toggle('pizza', !!P);
     en('[data-f="capas"]').setAttribute('aria-pressed', 'false');
     en('[data-f="capas"]').textContent = 'Separar capas';
     fallo3d = false;
@@ -2960,14 +3062,21 @@ function pintarBarra(c, t) {
     document.body.style.overflow = 'hidden';
     armar();
   };
-  ficha.addEventListener('close', () => { turno++; if (visor) { visor.destruir(); visor = null; } document.body.style.overflow = ''; });
+  ficha.addEventListener('close', () => { turno++; if (espera) { espera.disconnect(); espera = null; } if (visor) { visor.destruir(); visor = null; } document.body.style.overflow = ''; });
   ficha.addEventListener('click', e => {
     if (e.target === ficha) return ficha.close();                     // toque fuera de la ficha
     const c = e.target.closest('.ficha-chip');
     if (c) {
-      c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true'));
-      vibrate(30); pintarTotal();
-      if (visor) { if (escena.dataset.modo === 'foto') modo('3d'); visor.poner(capasDe(rec, sinElegidos(), extrasElegidos())); }
+      vibrate(30);
+      if (c.dataset.beb) { P.bebida = c.dataset.beb; pintarBebida(); return pintarTotal(); }
+      if (c.dataset.pz) { P.cual = +c.dataset.pz; pintarGustos(); }
+      else if (P && c.closest('.ficha-extras')) {
+        const lista = P.gustos[P.cual], k = lista.indexOf(c.dataset.v);
+        if (k < 0) lista.push(c.dataset.v); else lista.splice(k, 1);
+        pintarGustos();
+      } else c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true'));
+      pintarTotal();
+      if (visor) { if (escena.dataset.modo === 'foto') modo('3d'); if (P && visor.papel) visor.papel(papelDe()); visor.poner(capas()); }
       return;
     }
     const b = e.target.closest('[data-f]');
@@ -2983,13 +3092,23 @@ function pintarBarra(c, t) {
     }
     if (que === 'foto') return modo(escena.dataset.modo === 'foto' ? (visor ? '3d' : 'cargando') : 'foto');
     if (sinStock(actual)) return;
-    const extras = extrasElegidos().filter(x => !sinStock(x)), sin = sinElegidos(), nota = en('.ficha-nota input').value.replace(/\s+/g, ' ').trim();
+    if (faltaBebida()) {                                             // la promo necesita saber la bebida: se lleva a la persona hasta ahí
+      const g = en('.ficha-bebida');
+      g.classList.remove('falta'); void g.offsetWidth; g.classList.add('falta');
+      return g.scrollIntoView({ block: 'center', behavior: quieto() ? 'auto' : 'smooth' });
+    }
+    const pagas = P ? gustosPagos() : extrasElegidos().filter(x => !sinStock(x)).map(x => ({ x, i: 0 }));
+    const sin = sinElegidos(), nota = en('.ficha-nota input').value.replace(/\s+/g, ' ').trim();
+    const incluye = P ? P.gustos[0].slice(0, P.incluidos) : [], faltan = P ? P.incluidos - incluye.length : 0, bebida = P ? P.bebida : '';
+    const aSuManera = pagas.length || sin.length || incluye.length;
     cart[actual] = (cart[actual] || 0) + q;
-    extras.forEach(x => { cart[x] = (cart[x] || 0) + q; });
-    if (extras.length || sin.length || nota) for (let k = 0; k < q; k++) detalles.push({ base: actual, extras: [...extras], sin: [...sin], nota });
+    pagas.forEach(({ x }) => { cart[x] = (cart[x] || 0) + q; });
+    if (aSuManera || nota || faltan || bebida) for (let k = 0; k < q; k++) {
+      detalles.push({ base: actual, extras: pagas.map(g => g.x), en: pagas.map(g => g.i), sin: [...sin], nota, pz: P ? P.pizzetas : 0, incluye: [...incluye], faltan, bebida });
+    }
     ficha.close();
     vibrate(); renderCart();
-    toast(`Agregado: ${q > 1 ? q + ' x ' : ''}${actual}${extras.length || sin.length ? ' a tu manera' : ''}`);
+    toast(`Agregado: ${q > 1 ? q + ' x ' : ''}${actual}${aSuManera ? ' a tu manera' : ''}`);
     const cb = $('cartBtn'); cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump');
   });
   caja3d.addEventListener('pointerdown', () => escena.classList.add('tocada'));
@@ -3016,13 +3135,14 @@ function pintarBarra(c, t) {
   document.addEventListener('z18:stock', () => setTimeout(() => {
     ponerBotones();
     if (!ficha.open) return;
-    ficha.querySelectorAll('.ficha-extras .ficha-chip').forEach(b => {
+    if (P) pintarBebida();
+    else ficha.querySelectorAll('.ficha-extras .ficha-chip').forEach(b => {
       if (!sinStock(b.dataset.v)) return;
       const puesto = b.getAttribute('aria-pressed') === 'true';
       b.remove();
-      if (puesto && visor) visor.poner(capasDe(rec, sinElegidos(), extrasElegidos()));
+      if (puesto && visor) visor.poner(capas());
     });
     pintarTotal();
   }, 0));
-  window.Z18Ficha = { abrir: n => { const c = [...document.querySelectorAll(GRILLAS)].find(x => nombreDe(x) === n), d = c && datos(c); if (d) abrir(d); }, visor: () => visor, receta, capasDe };
+  window.Z18Ficha = { abrir: n => { const c = [...document.querySelectorAll(GRILLAS)].find(x => nombreDe(x) === n), d = c && datos(c); if (d) abrir(d); }, visor: () => visor, receta, capasDe, recetaPizza, pizza: () => P };
 })();

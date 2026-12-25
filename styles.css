@@ -1863,7 +1863,8 @@ body.con-barra #cartBtn.bump { animation: barra-salta .5s cubic-bezier(.3, .7, .
 body.con-barra #cartBtn { transform: none !important; }   /* los temas agrandan el botón redondo cuando llega el adorno: en la barra eso la sacaba de la pantalla (el salto usa «translate») */
 @media (prefers-reduced-motion: reduce) { body.con-barra #cartBtn.bump, .barra-mas { animation: none; } .barra-mas { display: none; } }
 
-/* ───────── Ficha de la hamburguesa (3D) ───────── */
+
+/* ───────── Ficha de la hamburguesa y de la pizzeta (3D) ───────── */
 .con-ficha .photo, .con-ficha h3 { cursor: pointer; }
 .ficha-abrir { position: absolute; right: .75rem; top: 1.75rem; z-index: 3; display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: 0 .9rem 0 .75rem; border-radius: 9999px; border: 1px solid rgb(255 255 255 / .28); background: rgb(12 9 8 / .74); color: #fff; font-size: .78rem; font-weight: 800; letter-spacing: .02em; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .photo .tag ~ .ficha-abrir { top: 3.25rem; }
@@ -1894,6 +1895,9 @@ body.con-barra #cartBtn { transform: none !important; }   /* los temas agrandan 
 .ficha-vistas button[data-f="capas"][aria-pressed="true"] { background: rgb(var(--z-gold)); border-color: rgb(var(--z-gold)); color: #111; }
 .ficha-escena.separada .ficha-aviso, .ficha-escena.sin-3d [data-f="capas"], .ficha-escena.sin-3d .ficha-aviso, .ficha-escena[data-modo="foto"] .ficha-aviso { display: none; }
 .ficha-aviso { position: absolute; left: 0; right: 0; top: 2rem; text-align: center; font-size: .62rem; color: rgb(255 255 255 / .5); pointer-events: none; }
+/* sobre el papel claro de la caja, los textos del visor van en una pastilla oscura */
+.ficha-escena.pizza .ficha-pista, .ficha-escena.pizza .ficha-aviso, .ficha-escena.pizza .ficha-cargando { width: max-content; margin-inline: auto; padding: .15rem .6rem; border-radius: 9999px; background: rgb(10 8 7 / .68); color: rgb(255 255 255 / .88); }
+.ficha-escena.pizza .b3d-rotulos span { padding: .2rem .45rem; border-radius: .4rem; background: rgb(10 8 7 / .72); text-shadow: none; }
 .ficha-cerrar { position: absolute; top: .6rem; right: .6rem; z-index: 2; width: 2.5rem; height: 2.5rem; border-radius: 9999px; border: 1px solid rgb(255 255 255 / .25); background: rgb(10 8 7 / .7); color: #fff; font-weight: 800; }
 .ficha-lado { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 .ficha-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1rem 1.1rem 1.2rem; }
@@ -1916,6 +1920,15 @@ body.con-barra #cartBtn { transform: none !important; }   /* los temas agrandan 
 .ficha-extras .ficha-chip[aria-pressed="true"] { border-color: rgb(var(--z-fire)); background: rgb(var(--z-fire) / .16); }
 .ficha-extras .ficha-chip[aria-pressed="true"]::before { content: '✓'; font-size: .9rem; }
 .ficha-extras .ficha-chip[aria-pressed="true"] b { color: var(--z-ink); }
+.ficha-grupo[hidden] { display: none; }
+.ficha-opcion::before { content: none !important; }
+.ficha-opcion b { font-size: .74rem; font-weight: 600; color: var(--z-muted2); }
+.ficha-opcion b:empty { display: none; }
+.ficha-opcion[aria-pressed="true"] { border-color: rgb(var(--z-fire)); background: rgb(var(--z-fire) / .16); }
+.ficha-opcion[aria-pressed="true"] b { color: var(--z-ink); }
+.ficha-opcion:disabled { opacity: .45; }
+.ficha-bebida.falta legend { color: rgb(var(--z-fire)); animation: ficha-falta .4s ease 2; }
+@keyframes ficha-falta { 50% { transform: translateX(.4rem); } }
 .ficha-nota { display: block; margin-top: 1.1rem; font-size: .8rem; font-weight: 700; }
 .ficha-nota input { display: block; width: 100%; min-height: 2.9rem; margin-top: .4rem; padding: 0 .9rem; border-radius: .8rem; border: 1px solid var(--z-hairline); background: var(--z-input); color: var(--z-ink); font-size: 1rem; font-weight: 500; }
 .ficha-pie { display: flex; flex: 0 0 auto; align-items: center; gap: .75rem; padding: .7rem 1.1rem calc(.7rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--z-border); background: var(--z-card); }
@@ -1934,4 +1947,4 @@ body.con-barra #cartBtn { transform: none !important; }   /* los temas agrandan 
   .ficha-cab { padding-right: 2.6rem; }
   .ficha-cerrar { top: .8rem; right: .8rem; border-color: var(--z-hairline); background: var(--z-chip); color: var(--z-ink); }
 }
-@media (prefers-reduced-motion: reduce) { #ficha[open] { animation: none; } .ficha-escena, .ficha-chip { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #ficha[open], .ficha-bebida.falta legend { animation: none; } .ficha-escena, .ficha-chip { transition: none; } }

@@ -1,30 +1,30 @@
-Z18 · La hamburguesa en 3D
-==========================
+Z18 · Las pizzas en 3D
+======================
 
-SUBIR A GITHUB (los 4 juntos, en la misma subida):
+SUBIR A GITHUB (los 3 juntos, en la misma subida):
   · app.js
   · styles.css
-  · sw.js
-  · burger3d.js   ← archivo NUEVO, va al lado de app.js
-index.html no cambia.
+  · burger3d.js
+index.html y sw.js no cambian.
 
 QUÉ CAMBIA
-  · En las hamburguesas, sus combos y la Z-Junior hay un botón «Ver en 3D» sobre la foto
-    (también se abre tocando la foto o el nombre).
-  · Se gira con el dedo, se acerca con dos dedos y «Separar capas» muestra qué trae.
-  · Se pueden sacar ingredientes (salen como «SIN ...») y sumar extras.
-  · El pedido de WhatsApp y las notas de cocina dicen cómo va cada hamburguesa.
-  · «Agregar al Carrito» sigue igual, de un toque.
+  · «Ver en 3D» en las 2 pizzas y las 2 súper promos.
+  · La pizza va sobre sus dos papeles (lunares y ajedrez azul), que se van alternando.
+    En la Dupla, cada pizzeta usa uno distinto.
+  · Se suman los gustos ($90 c/u) y se ven caer arriba.
+  · Súper Promo Pizzeta: los primeros 3 gustos van incluidos.
+  · Súper Promo Dupla: se arma cada pizzeta por separado y se elige la bebida.
+  · El pedido de WhatsApp y las notas de cocina dicen qué lleva cada una.
+  · Las hamburguesas quedan como estaban.
 
-PARA TENER EN CUENTA
-  · El 3D es un dibujo ilustrativo hecho según la descripción, no un escaneo de sus
-    hamburguesas. La foto real queda a un toque («Ver foto»).
-  · Si cambian una descripción desde el panel, el 3D la sigue (por ejemplo, si sacan
-    «jamón» del texto, deja de aparecer).
-  · Sacar un ingrediente NO baja el precio. Si no quieren permitirlo, avisen y lo saco.
-  · «Pedir de nuevo» repite los productos, pero no los «SIN ...» del pedido anterior.
+REVISAR ANTES DE SUBIR
+  1. En la Súper Promo Pizzeta, puse que del 4.º gusto en adelante se cobra $90.
+     Si no es así, avisen.
+  2. Los gustos no se pueden marcar como «agotado» desde el panel.
+  3. El botón «Agregar al Carrito» sigue siendo de un toque: por ahí la promo entra
+     sin gustos ni bebida, como hasta ahora.
 
 DESPUÉS DE SUBIR (en un celular)
-  1. Abran la web, toquen «Ver en 3D» en The Bunker y gírenla.
-  2. Saquen un ingrediente, agreguen y miren el carrito.
+  1. Abran la Súper Promo Dupla con «Ver en 3D», armen las dos y elijan la bebida.
+  2. Agreguen y miren que el carrito diga lo que eligieron.
   Si ven la web vieja, ciérrenla y ábranla de nuevo.
