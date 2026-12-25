@@ -1,30 +1,30 @@
-Z18 · Las pizzas en 3D
-======================
+Z18 · Las milanesas en 3D
+=========================
 
-SUBIR A GITHUB (los 3 juntos, en la misma subida):
+SUBIR A GITHUB (los 2 juntos, en la misma subida):
   · app.js
-  · styles.css
   · burger3d.js
-index.html y sw.js no cambian.
+index.html, styles.css y sw.js no cambian.
 
 QUÉ CAMBIA
-  · «Ver en 3D» en las 2 pizzas y las 2 súper promos.
-  · La pizza va sobre sus dos papeles (lunares y ajedrez azul), que se van alternando.
-    En la Dupla, cada pizzeta usa uno distinto.
-  · Se suman los gustos ($90 c/u) y se ven caer arriba.
-  · Súper Promo Pizzeta: los primeros 3 gustos van incluidos.
-  · Súper Promo Dupla: se arma cada pizzeta por separado y se elige la bebida.
-  · El pedido de WhatsApp y las notas de cocina dicen qué lleva cada una.
-  · Las hamburguesas quedan como estaban.
+  · «Ver en 3D» en las 4 milanesas.
+  · La de una persona va sobre el papel a cuadros; la para 2, en la caja. Con papas,
+    pote de salsa y las bolitas de aluminio.
+  · Se puede sacar lo que trae (jamón, muzzarella, salsa, cheddar o panceta).
+  · Las papas se pueden pedir con cheddar y bacon (+$50) y se ven cambiar.
+  · «Separar capas» muestra la milanesa piso por piso.
+  · El carrito, el WhatsApp y las notas de cocina dicen qué se sacó.
+  · Hamburguesas y pizzas quedan como estaban.
 
 REVISAR ANTES DE SUBIR
-  1. En la Súper Promo Pizzeta, puse que del 4.º gusto en adelante se cobra $90.
-     Si no es así, avisen.
-  2. Los gustos no se pueden marcar como «agotado» desde el panel.
-  3. El botón «Agregar al Carrito» sigue siendo de un toque: por ahí la promo entra
-     sin gustos ni bebida, como hasta ahora.
+  1. En las milanesas para 2, las papas con cheddar y bacon suman $50 una sola vez.
+     Si para las dos porciones tienen que ser $100, avisen.
+  2. No puse extras en las milanesas (huevo frito u otros). Si se venden, pasen
+     cuáles y a cuánto.
+  3. El 3D es ilustrativo. Miren que se parezca a lo que sale de la cocina.
 
 DESPUÉS DE SUBIR (en un celular)
-  1. Abran la Súper Promo Dupla con «Ver en 3D», armen las dos y elijan la bebida.
-  2. Agreguen y miren que el carrito diga lo que eligieron.
+  1. Abran una milanesa con «Ver en 3D», saquen algo, pidan las papas con cheddar
+     y agréguenla.
+  2. Miren que el carrito diga lo que eligieron.
   Si ven la web vieja, ciérrenla y ábranla de nuevo.
