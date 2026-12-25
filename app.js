@@ -497,7 +497,7 @@ const gustosDe = d => {                                               // qué ll
 const detallesDe = n => {
   const m = new Map();
   detalles.filter(d => d.base === n).forEach(d => {
-    const texto = [d.sin.map(x => `SIN ${x.toLowerCase()}`).join(', '), d.pz ? gustosDe(d) : d.extras.length ? `con ${d.extras.join(' + ')}` : '',
+    const texto = [d.sin.map(x => `SIN ${x.toLowerCase()}`).join(', '), d.pz ? gustosDe(d) : d.extras.length ? `con ${d.extras.map(x => x.startsWith('Mejora de papas') ? 'papas con cheddar y bacon' : x).join(' + ')}` : '',
       d.faltan ? `${d.faltan} gusto${d.faltan === 1 ? '' : 's'} sin elegir` : '', d.bebida ? `bebida: ${d.bebida}` : '', d.nota ? `«${d.nota}»` : ''].filter(Boolean).join(' · ');
     m.set(texto, (m.get(texto) || 0) + 1);
   });
@@ -2786,11 +2786,19 @@ function pintarBarra(c, t) {
 }
 
 
-/* ═══ FICHA DE LA HAMBURGUESA Y DE LA PIZZETA: se abre al tocar la foto, el nombre o «Ver en 3D» ═══
+
+/* ═══ FICHA DE LA HAMBURGUESA, LA PIZZETA Y LA MILANESA: se abre al tocar la foto, el nombre o «Ver en 3D» ═══
    El modelo 3D (burger3d.js, que se baja recién acá) se arma con lo que dice la descripción de la tarjeta,
    así que respeta los cambios hechos desde el panel. Se puede girar, separar en capas, sacar ingredientes y sumar extras o gustos. */
 (() => {
-  const GRILLAS = '#burgersGrid .menu-card, #combosGrid .menu-card, #kidsGrid .menu-card, #pizzasGrid .menu-card, #promosGrid .menu-card';
+  const GRILLAS = '#burgersGrid .menu-card, #combosGrid .menu-card, #kidsGrid .menu-card, #pizzasGrid .menu-card, #promosGrid .menu-card, #milasGrid .menu-card';
+
+  /* ── milanesas al plato: lo que puede llevar arriba, de abajo hacia arriba [capa, nombre, cómo se reconoce en la descripción] ── */
+  const DE_MILA = [
+    ['milaJamon', 'Jamón', /jam[oó]n/i], ['milaMuzza', 'Muzzarella', /m[ou]zz?arella/i], ['milaCheddar', 'Cheddar', /cheddar/i],
+    ['milaPanceta', 'Panceta', /panceta|bacon/i], ['milaHuevo', 'Huevo frito', /huevo/i], ['milaSalsa', 'Salsa', /\bsalsa\b|\btuco\b/i]
+  ];
+  const MEJORA_PAPAS = 'Mejora de papas: cheddar y bacon';      // el mismo renglón que ofrece «¡Coronemos el pedido!» (+$50)
 
   /* ── pizzetas: cómo se dibuja cada gusto [tipo de capa, orden, cómo se reconoce en una descripción] ── */
   const GUSTOS = {
@@ -2824,6 +2832,7 @@ function pintarBarra(c, t) {
       const promo = caja.closest('#promosGrid') ? PROMOS[n] : { pizzetas: 1, incluidos: 0, bebidas: [] };
       return n && n in PRICE && promo ? { n, caja, base: caja, promo } : null;
     }
+    if (caja.closest('#milasGrid')) return n && n in PRICE ? { n, caja, base: caja, mila: true } : null;
     const base = n && n in PRICE ? baseDe(caja) : null;
     if (!base) return null;
     if (caja.closest('#kidsGrid') && !/medall|hamburg|\bres\b/i.test(textoDe(base))) return null;
@@ -2910,6 +2919,7 @@ function pintarBarra(c, t) {
   const en = s => ficha.querySelector(s);
   const escena = en('.ficha-escena'), caja3d = en('.ficha-3d'), foto = en('.ficha-foto');
   let actual = '', q = 1, rec = null, visor = null, turno = 0, fallo3d = false;
+  let M = null;                         // si es una milanesa: { para: 1 | 2, trae: [[capa, nombre]], dip }
   let P = null;                         // si es una pizzeta: { pizzetas, incluidos, bebidas, queso, trae, gustos: [[…], […]], cual, bebida }
   // Los dos papeles de la caja (blanco con lunares negros y ajedrez azul): se van alternando; en la Dupla, uno cada pizzeta
   const PAPELES = ['puntos', 'cuadros'];
@@ -2935,7 +2945,22 @@ function pintarBarra(c, t) {
       .forEach(g => lista.push({ id: p + GUSTOS[g][0], tipo: GUSTOS[g][0], nombre: g.replace(/\s*\(.*\)$/, '') }));
     return lista;
   };
-  const capas = () => P ? capasPizza() : capasDe(rec, sinElegidos(), extrasElegidos());
+  /* ── milanesas ── */
+  const recetaMila = (nombre, desc) => {
+    const todo = `${nombre} ${desc}`;
+    return {
+      para: /para\s*(2|dos)\b/i.test(todo) ? 2 : 1,
+      trae: DE_MILA.filter(([, , re]) => re.test(todo)).map(([tipo, n]) => [tipo, n]),
+      dip: /cheddar/i.test(todo) ? '#e9936a' : '#efe3b4'
+    };
+  };
+  const capasMila = () => {
+    const sin = sinElegidos();
+    return [{ id: 'mila', tipo: 'milaBase', nombre: M.para > 1 ? 'Milanesas' : 'Milanesa' },
+      ...M.trae.filter(([, n]) => !sin.includes(n)).map(([tipo, n]) => ({ id: tipo, tipo, nombre: n }))];
+  };
+  const capas = () => P ? capasPizza() : M ? capasMila() : capasDe(rec, sinElegidos(), extrasElegidos());
+  const papasCon = () => { if (M && visor && visor.papasCon) visor.papasCon(extrasElegidos().includes(MEJORA_PAPAS)); };
   // los gustos que se cobran (los incluidos en la promo no): [{ x: renglón del carrito, i: en cuál pizzeta }]
   const gustosPagos = () => P.gustos.slice(0, P.pizzetas).flatMap((lista, i) => lista.slice(i ? 0 : P.incluidos).map(g => ({ x: GUSTO_PREFIJO + g, i })));
   const loPagado = () => P ? gustosPagos().map(g => g.x) : extrasElegidos();
@@ -2994,8 +3019,8 @@ function pintarBarra(c, t) {
       if (mio !== turno || !ficha.open) return;                        // se cerró (o se abrió otra) mientras bajaba
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));   // que la ventana ya se vea antes de armar las formas
       if (mio !== turno || !ficha.open) return;
-      visor = window.Z18Burger3D.crear(caja3d, { quieto: quieto(), alPerder: sinTresD, pizza: !!P, papel: P ? papelDe() : undefined });
-      visor.poner(capas());
+      visor = window.Z18Burger3D.crear(caja3d, { quieto: quieto(), alPerder: sinTresD, pizza: !!P, papel: P ? papelDe() : undefined, mila: M ? { para: M.para, dip: M.dip } : null });
+      visor.poner(capas()); papasCon();
       if (escena.dataset.modo !== 'foto') modo('3d');
     } catch (e) {
       console.warn('Z18 · sin 3D:', e && e.message);
@@ -3013,7 +3038,8 @@ function pintarBarra(c, t) {
     if (!ficha.showModal || ficha.open) return;
     actual = d.n; q = 1;
     P = d.promo ? { ...d.promo, ...recetaPizza(d.n, textoDe(d.base)), gustos: [[], []], cual: 0, bebida: '', papel: vez++ % 2 } : null;
-    rec = P ? null : receta(textoDe(d.base));
+    M = d.mila ? recetaMila(d.n, textoDe(d.base)) : null;
+    rec = P || M ? null : receta(textoDe(d.base));
     // la foto de la tarjeta; si todavía no llegó (carga perezosa), se pide ya y entra cuando llegue
     const img = d.caja.querySelector('.photo img');
     const tomarFoto = () => { const s = img ? img.getAttribute('src') || '' : ''; if (!s || s.startsWith('data:image/gif')) return false; foto.src = s; return true; };
@@ -3031,17 +3057,19 @@ function pintarBarra(c, t) {
     en('.ficha-cab .price-tag').textContent = money(PRICE[actual]);
     en('.ficha-desc').textContent = d.caja === d.base ? textoDe(d.base) : `${textoDe(d.caja)}. La hamburguesa: ${textoDe(d.base)}`;
     caja3d.setAttribute('aria-label', `Modelo 3D ilustrativo de ${titulo(d.caja)}. Con las flechas se gira.`);
-    en('.ficha-cargando').textContent = `Armando tu ${P ? 'pizzeta' : 'hamburguesa'}…`;
-    const sacables = P ? P.trae.map(g => ({ nombre: g })) : rec.hay.slice().sort((a, b) => b.orden - a.orden);
+    en('.ficha-cargando').textContent = `Armando tu ${P ? 'pizzeta' : M ? 'milanesa' : 'hamburguesa'}…`;
+    const sacables = P ? P.trae.map(g => ({ nombre: g })) : M ? M.trae.map(([, nombre]) => ({ nombre })).reverse() : rec.hay.slice().sort((a, b) => b.orden - a.orden);
     en('.ficha-trae > div').replaceChildren(...sacables.map(i => chip(i.nombre, i.nombre, 0, true)));
     en('.ficha-trae').hidden = !sacables.length;
-    const extras = P ? MENU.gustos.filter(g => GUSTO_PREFIJO + g in PRICE)
+    // a la milanesa se le pueden mejorar las papas (no se ofrece si las de cheddar están agotadas); los extras son de las hamburguesas
+    const extras = M ? (sinStock('Papas con cheddar y bacon') ? [] : [MEJORA_PAPAS])
+      : P ? MENU.gustos.filter(g => GUSTO_PREFIJO + g in PRICE)
       : [...document.querySelectorAll('#extrasList [data-add]')].filter(b => !b.closest('[hidden]'))
         .map(b => decodeURIComponent(b.dataset.add)).filter(x => x in PRICE && !sinStock(x));
-    en('.ficha-extras > div').replaceChildren(...extras.map(x => chip(x, x, P ? PRECIO_GUSTO : PRICE[x], false)));
+    en('.ficha-extras > div').replaceChildren(...extras.map(x => chip(x, x === MEJORA_PAPAS ? 'Con cheddar y bacon' : x, P ? PRECIO_GUSTO : PRICE[x], false)));
     en('.ficha-extras').hidden = !extras.length;
-    en('.ficha-extras legend').firstChild.textContent = P ? 'Gustos ' : 'Sumale ';
-    en('.ficha-extras legend small').textContent = 'caen arriba';
+    en('.ficha-extras legend').firstChild.textContent = P ? 'Gustos ' : M ? 'Las papas ' : 'Sumale ';
+    en('.ficha-extras legend small').textContent = M ? (M.para > 1 ? 'para las dos porciones' : 'mejoralas') : 'caen arriba';
     const opcion = (dato, v, texto) => { const c = chip(v, texto, 0, false), b = document.createElement('b'); c.classList.add('ficha-opcion'); delete c.dataset.v; c.dataset[dato] = v; c.append(b); return c; };
     en('.ficha-cuales > div').replaceChildren(...(P && P.pizzetas > 1 ? [opcion('pz', '0', '1ª pizzeta'), opcion('pz', '1', '2ª pizzeta')] : []));
     en('.ficha-cuales').hidden = !(P && P.pizzetas > 1);
@@ -3049,9 +3077,9 @@ function pintarBarra(c, t) {
     en('.ficha-bebida').hidden = !(P && P.bebidas.length);
     if (P) { pintarGustos(); pintarBebida(); }
     en('.ficha-nota input').value = '';
-    en('.ficha-nota input').placeholder = P ? 'Ej.: bien cocida, cortada en 8' : 'Ej.: la carne bien cocida';
+    en('.ficha-nota input').placeholder = P ? 'Ej.: bien cocida, cortada en 8' : M ? 'Ej.: bien cocida, las papas sin sal' : 'Ej.: la carne bien cocida';
     escena.classList.remove('separada', 'sin-3d', 'tocada');
-    escena.classList.toggle('pizza', !!P);
+    escena.classList.toggle('pizza', !!(P || M));
     en('[data-f="capas"]').setAttribute('aria-pressed', 'false');
     en('[data-f="capas"]').textContent = 'Separar capas';
     fallo3d = false;
@@ -3076,7 +3104,8 @@ function pintarBarra(c, t) {
         pintarGustos();
       } else c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true'));
       pintarTotal();
-      if (visor) { if (escena.dataset.modo === 'foto') modo('3d'); if (P && visor.papel) visor.papel(papelDe()); visor.poner(capas()); }
+      if (visor) { if (escena.dataset.modo === 'foto') modo('3d'); if (P && visor.papel) visor.papel(papelDe()); visor.poner(capas()); papasCon(); }
+      if (M && c.dataset.v === MEJORA_PAPAS && escena.classList.contains('separada')) en('[data-f="capas"]').click();   // las papas solo se ven con el plato junto
       return;
     }
     const b = e.target.closest('[data-f]');
@@ -3140,9 +3169,9 @@ function pintarBarra(c, t) {
       if (!sinStock(b.dataset.v)) return;
       const puesto = b.getAttribute('aria-pressed') === 'true';
       b.remove();
-      if (puesto && visor) visor.poner(capas());
+      if (puesto && visor) { visor.poner(capas()); papasCon(); }
     });
     pintarTotal();
   }, 0));
-  window.Z18Ficha = { abrir: n => { const c = [...document.querySelectorAll(GRILLAS)].find(x => nombreDe(x) === n), d = c && datos(c); if (d) abrir(d); }, visor: () => visor, receta, capasDe, recetaPizza, pizza: () => P };
+  window.Z18Ficha = { abrir: n => { const c = [...document.querySelectorAll(GRILLAS)].find(x => nombreDe(x) === n), d = c && datos(c); if (d) abrir(d); }, visor: () => visor, receta, capasDe, recetaPizza, pizza: () => P, recetaMila, mila: () => M };
 })();
