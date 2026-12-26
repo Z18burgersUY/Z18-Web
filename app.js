@@ -473,10 +473,14 @@ Object.keys(cart).forEach(n => { if (PRICE[n] === undefined || !(cart[n] > 0)) d
 const DET_KEY = 'z18-detalles';
 let detalles = [];
 try {
-  const textos = a => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string').map(x => x.slice(0, 60));
-  detalles = (JSON.parse(localStorage.getItem(DET_KEY)) || []).filter(d => d && typeof d.base === 'string').map(d => ({ base: d.base, extras: textos(d.extras), sin: textos(d.sin), nota: String(d.nota || '').slice(0, 60),
-    pz: d.pz === 1 || d.pz === 2 ? d.pz : 0, en: (Array.isArray(d.en) ? d.en : []).map(i => (i === 1 ? 1 : 0)), incluye: textos(d.incluye), faltan: Math.min(3, Math.max(0, d.faltan | 0)), bebida: String(d.bebida || '').slice(0, 30) }));
+  detalles = limpiarDetalles(JSON.parse(localStorage.getItem(DET_KEY)));
 } catch (e) { detalles = []; }
+// (function y no const: también la usa la carga de arriba y el historial)
+function limpiarDetalles(lista) {
+  const textos = a => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string').map(x => x.slice(0, 60));
+  return (Array.isArray(lista) ? lista : []).filter(d => d && typeof d.base === 'string').map(d => ({ base: d.base, extras: textos(d.extras), sin: textos(d.sin), nota: String(d.nota || '').slice(0, 60),
+    pz: d.pz === 1 || d.pz === 2 ? d.pz : 0, en: (Array.isArray(d.en) ? d.en : []).map(i => (i === 1 ? 1 : 0)), incluye: textos(d.incluye), faltan: Math.min(3, Math.max(0, d.faltan | 0)), bebida: String(d.bebida || '').slice(0, 30) }));
+}
 // Que las anotaciones nunca digan más de lo que hay en el carrito (se quitaron unidades, se vació, se agotó…)
 const ajustarDetalles = () => {
   const visto = {}, usado = {};
@@ -494,9 +498,9 @@ const gustosDe = d => {                                               // qué ll
   if (d.pz === 1) return porPizzeta[0].length ? `con ${porPizzeta[0].join(' + ')}` : '';
   return porPizzeta.some(g => g.length) ? porPizzeta.map((g, i) => `${i + 1}ª ${g.length ? `con ${g.join(' + ')}` : 'sin gustos'}`).join(' | ') : '';
 };
-const detallesDe = n => {
+const detallesDe = (n, lista = detalles) => {
   const m = new Map();
-  detalles.filter(d => d.base === n).forEach(d => {
+  lista.filter(d => d.base === n).forEach(d => {
     const texto = [d.sin.map(x => `SIN ${x.toLowerCase()}`).join(', '), d.pz ? gustosDe(d) : d.extras.length ? `con ${d.extras.map(x => x.startsWith('Mejora de papas') ? 'papas con cheddar y bacon' : x).join(' + ')}` : '',
       d.faltan ? `${d.faltan} gusto${d.faltan === 1 ? '' : 's'} sin elegir` : '', d.bebida ? (d.bebida === 'Zero' ? 'Zero' : `bebida: ${d.bebida}`) : '', d.nota ? `«${d.nota}»` : ''].filter(Boolean).join(' · ');
     m.set(texto, (m.get(texto) || 0) + 1);
@@ -1195,7 +1199,7 @@ const avisarCocina = () => {
 const goToWhatsApp = () => {
   if (avisarCerrado() || avisarAgotados()) return;
   updateSend();
-  const snap = { items: Object.entries(cart).map(([n, q]) => ({ n, q, p: PRICE[n] })), total: total(), note: $('note').value.trim() };
+  const snap = { items: Object.entries(cart).map(([n, q]) => ({ n, q, p: PRICE[n] })), total: total(), note: $('note').value.trim(), ...(detalles.length ? { det: limpiarDetalles(detalles) } : {}) };
   if (snap.items.length) guardarUltimo(snap);                           // «Lo de siempre»: el último pedido queda en este celular (sección «LO DE SIEMPRE»)
   const ref = avisarCocina();                                           // síncrono: window.open sigue dentro del toque del cliente (si no, el navegador bloquea la ventana)
   if (ref) $('send').href = waRaw(orderText(ref));                      // el mismo código que ve la cocina: cliente y local se entienden por «Pedido N° ABCD»
@@ -1799,6 +1803,7 @@ const historyItem = o => {
         <button type="button" data-fav-pedido="${oid}" aria-pressed="${fav}" aria-label="Pedido favorito${fecha ? ' del ' + fecha : ''}" title="${fav ? 'Es tu favorito (tocá para quitarlo)' : 'Marcar como favorito'}" class="fav-pedido"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${STAR_PATH}"/></svg></button></div>
     </div>
     <p class="mt-1 text-sm leading-snug text-ink">${(o.items || []).map(it => `${escHtml(it.q)}× ${escHtml(it.n)}`).join(', ')}</p>
+    ${(det => (o.items || []).map(it => { const t = it ? conAclaraciones(it.n, it.q, det) : ''; return t ? `<p class="mt-1 text-xs leading-snug text-muted pedido-nota">${escHtml(it.n)}: ${escHtml(t)}</p>` : ''; }).join(''))(limpiarDetalles(o.det))}
     <button type="button" data-repeat="${oid}" class="btn-ghost mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg text-xs">${ico('rotate-right')} Repetir pedido</button>
   </div>`;
 };
@@ -1935,14 +1940,37 @@ const itemsParaRepetir = o => {
   });
   return { items, omitidos };
 };
+// Las aclaraciones de ese pedido, para las unidades que de verdad se suman. Si la bebida o un gusto hoy están agotados, se sacan y se avisa.
+const BEBIDA_ES = [[/smith/i, 'Smith44 (473 ml)'], [/1[,.]5/, 'Coca-Cola 1.5 L'], [/600/, 'Coca-Cola 600 ml']];
+const anotacionesDe = (o, items) => {
+  const libres = new Map(), sumar = new Map(), det = [], agotado = new Set();
+  items.forEach(([n, q]) => { libres.set(n, (libres.get(n) || 0) + q); sumar.set(n, (sumar.get(n) || 0) + q); });
+  limpiarDetalles(o.det).forEach(d => {
+    if (!(libres.get(d.base) > 0)) {                                    // ese producto no se suma: sus extras tampoco
+      d.extras.forEach(x => { if (sumar.has(x)) sumar.set(x, sumar.get(x) - 1); });
+      return;
+    }
+    libres.set(d.base, libres.get(d.base) - 1);
+    const prod = d.bebida && d.bebida !== 'Zero' && (BEBIDA_ES.find(([re]) => re.test(d.bebida)) || [])[1];
+    if (prod && sinStock(prod)) { agotado.add(d.bebida); d.bebida = ''; }
+    const sin = d.incluye.filter(g => GUSTO_PREFIJO + g in PRICE && sinStock(GUSTO_PREFIJO + g));
+    if (sin.length) { d.incluye = d.incluye.filter(g => !sin.includes(g)); d.faltan = Math.min(3, d.faltan + sin.length); sin.forEach(g => agotado.add(g)); }
+    det.push(d);
+  });
+  return { det, items: [...sumar].filter(([, q]) => q > 0), agotado: [...agotado] };
+};
+// «2× Coca-Cola 600 ml (1 Zero)»: qué aclaraciones tenía cada producto de un pedido guardado
+const conAclaraciones = (n, q, det) => detallesDe(n, det).filter(d => d.texto).map(d => (d.q < q ? `${d.q} ` : '') + d.texto).join('; ');
 const repetirPedido = o => {
   const rep = itemsParaRepetir(o), omitidos = rep.omitidos;
   const items = rep.items.filter(([n]) => !sinStock(n)), faltan = rep.items.filter(([n]) => sinStock(n)).map(([n]) => n);
   if (!items.length && faltan.length) { toast(`Agotado por ahora: ${faltan.join(', ')}`, 4000); return; }
   if (!items.length) { toast(omitidos ? 'Ese pedido solo tenía canjes de Puntos Z. Canjeá de nuevo en Mi cuenta.' : 'Esos productos ya no están en el menú'); return; }
-  items.forEach(([base, q]) => { cart[base] = (cart[base] || 0) + q; });
+  const an = anotacionesDe(o, items), sinEso = [...faltan, ...an.agotado];
+  an.items.forEach(([base, q]) => { cart[base] = (cart[base] || 0) + q; });
+  detalles.push(...an.det);                                             // antes de dibujar: ajustarDetalles() las compara con el carrito
   renderCart(); closeAuth(); setCart(true);
-  toast(faltan.length ? `Sumamos el pedido sin lo agotado: ${faltan.join(', ')}` : omitidos ? 'Sumamos ese pedido (sin los canjes de Puntos Z)' : 'Sumamos ese pedido a tu carrito', faltan.length ? 4000 : 1800);
+  toast(sinEso.length ? `Sumamos el pedido sin lo agotado: ${sinEso.join(', ')}` : omitidos ? 'Sumamos ese pedido (sin los canjes de Puntos Z)' : 'Sumamos ese pedido a tu carrito', sinEso.length ? 4000 : 1800);
 };
 const repeatOrder = id => {
   const o = userOrders.find(x => x.id === id);
@@ -1957,7 +1985,7 @@ const repeatOrder = id => {
    Tocar «Pedir de nuevo» hace lo mismo que «Repetir pedido» del historial: suma esos productos al carrito y lo abre; el pedido se confirma y se manda como siempre. */
 const ULTIMO_KEY = 'z18_ultimo';
 const guardarUltimo = snap => {
-  try { localStorage.setItem(ULTIMO_KEY, JSON.stringify({ items: snap.items.map(({ n, q }) => ({ n, q })), total: snap.total, ts: Date.now() })); } catch (e) {}
+  try { localStorage.setItem(ULTIMO_KEY, JSON.stringify({ items: snap.items.map(({ n, q }) => ({ n, q })), det: snap.det || [], total: snap.total, ts: Date.now() })); } catch (e) {}
   pintarSiempre();
 };
 const limpiarUltimo = () => { try { localStorage.removeItem(ULTIMO_KEY); } catch (e) {} };
@@ -1972,7 +2000,7 @@ const pintarSiempre = () => {
   const p = pedidoDeSiempre();
   $('siempre').hidden = !p;
   if (!p) return;
-  const txt = p.items.slice(0, 3).map(([n, q]) => `${q}× ${n}`).join(', ');
+  const det = limpiarDetalles(p.o.det), txt = p.items.slice(0, 3).map(([n, q]) => { const t = conAclaraciones(n, q, det); return `${q}× ${n}${t ? ` (${t})` : ''}`; }).join(', ');
   $('siempreResumen').textContent = p.items.length > 3 ? `${txt} y ${p.items.length - 3} más` : txt;
   $('siempreTotal').textContent = money(p.total);
   const f = $('siempreFoto'); if (f.dataset.de !== p.items[0][0]) { f.dataset.de = p.items[0][0]; f.innerHTML = mini(p.items[0][0]); }

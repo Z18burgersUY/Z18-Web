@@ -1,38 +1,35 @@
-Z18 · Papas, salchipapa y nuggets en 3D + Coca Zero
-===================================================
+Z18 — «Pedir de nuevo» ahora se acuerda de los detalles
 
-SUBIR A GITHUB (los 4 juntos, en la misma subida, sueltos como los demás):
-  · app.js
-  · burger3d.js
-  · coca-zero-600.webp   (nuevo)
-  · coca-zero-15.webp    (nuevo)
-Lo demás no cambia.
+QUÉ SUBIR A GITHUB (los 4 juntos, reemplazando los que ya están)
+- app.js
+- burger3d.js
+- coca-zero-600.webp
+- coca-zero-15.webp
+
+Van los cuatro porque lo de la Zero y las papas 3D todavía no aparece
+subido. Con estos cuatro queda todo al día.
 
 QUÉ CAMBIA
-  · Papas fritas en 3D en su vaso. Desde la misma ficha se pasa a «con cheddar
-    y bacon» (cambia el precio) y se les puede sacar el cheddar o el bacon.
-  · Salchipapa en 3D, en su bandeja: se separan las capas y se saca lo que no
-    se quiera. El Combo Salchipapa ahora pide la bebida.
-  · Nuggets Z-Junior en 3D (era lo único que faltaba).
-  · Los combos de hamburguesa muestran el vaso de papas al lado.
-  · Coca Zero con sus fotos: en los combos, en la Dupla, en la Súper Promo
-    Pizzeta (viene la común puesta y se puede cambiar) y en Bebidas, con un
-    botón Común / Zero. El carrito, el WhatsApp y la cocina dicen «Zero».
-  · El estampado del vaso es un diseño propio con el nombre del local.
+Al repetir un pedido, desde «Lo de siempre» o desde el historial de la
+cuenta, vuelven también:
+- la Coca Zero
+- lo que se sacó (por ejemplo, SIN huevo)
+- los agregados
+- los gustos de las pizzetas
+- la bebida del combo
+- la aclaración de cada producto
+El historial y «Lo de siempre» ahora muestran esas aclaraciones.
 
-CONFIRMEN
-  1. Di por hecho que venden Coca Zero de 1,5 L, al mismo precio.
-  2. ¿El menú Z-Junior trae papas? En el 3D no se las puse.
-  3. En el Combo Salchipapa puse las mismas 3 bebidas que en los otros combos.
+Si ese día algo está agotado, no se agrega y se le avisa al cliente.
 
-PARA TENER EN CUENTA
-  · El botón «Agregar al Carrito» de las tarjetas sigue sin preguntar la bebida.
-  · «Pedir de nuevo» repite los productos, pero no recuerda Zero ni lo que se
-    sacó (SIN huevo, etc.).
-  · Si se acaba solo la Zero, no se puede marcar agotada aparte de la común.
-  · No lo pude probar en un celular real.
+PARA SABER
+- Solo se acuerdan los pedidos que se hagan después de subir esto. Los
+  anteriores se repiten como antes, sin detalles.
+- La nota general del carrito no se repite, solo las de cada producto.
+- Probado en la computadora, con una base de datos simulada para la parte
+  de la cuenta. Falta probarlo en un celular y en la web publicada.
 
-DESPUÉS DE SUBIR (en un celular)
-  1. En Minutas, «Ver en 3D» en las papas y en la salchipapa.
-  2. En un combo, elijan Coca Zero y agréguenlo.
-  Si ven la web vieja, ciérrenla y ábranla de nuevo.
+CÓMO PROBARLO
+1. Hacé un pedido con algo cambiado (una Zero, una hamburguesa sin bacon).
+2. Volvé a entrar y tocá «Pedir lo de siempre».
+3. Revisá que en el carrito aparezcan los mismos cambios.
