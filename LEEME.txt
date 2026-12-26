@@ -1,36 +1,38 @@
-Z18 · Las bebidas y la bebida de los combos
-===========================================
+Z18 · Papas, salchipapa y nuggets en 3D + Coca Zero
+===================================================
 
-SUBIR A GITHUB (los 6 juntos, en la misma subida, sueltos como los demás):
+SUBIR A GITHUB (los 4 juntos, en la misma subida, sueltos como los demás):
   · app.js
   · burger3d.js
-  · styles.css
-  · coca-600.webp     (nuevo)
-  · coca-15.webp      (nuevo)
-  · smith44.webp      (nuevo)
-index.html y sw.js no cambian.
+  · coca-zero-600.webp   (nuevo)
+  · coca-zero-15.webp    (nuevo)
+Lo demás no cambia.
 
 QUÉ CAMBIA
-  · Las bebidas usan las fotos que mandaron (sin el fondo blanco): en la carta,
-    en el carrito, en las recompensas y en la escena 3D.
-  · «Ver en 3D» en las bebidas: en la Coca se pasa de 600 ml a 1,5 L, cambia el
-    precio y se compra desde ahí.
-  · En los combos de hamburguesa se elige la bebida (Coca 600, Coca Zero 600 o
-    Smith44) y aparece al lado. En la Súper Promo Dupla, igual.
-  · El carrito, el WhatsApp y las notas de cocina dicen qué bebida va.
-  · Napolitanas: milanesa, salsa, jamón, muzzarella y un poco más de salsa.
+  · Papas fritas en 3D en su vaso. Desde la misma ficha se pasa a «con cheddar
+    y bacon» (cambia el precio) y se les puede sacar el cheddar o el bacon.
+  · Salchipapa en 3D, en su bandeja: se separan las capas y se saca lo que no
+    se quiera. El Combo Salchipapa ahora pide la bebida.
+  · Nuggets Z-Junior en 3D (era lo único que faltaba).
+  · Los combos de hamburguesa muestran el vaso de papas al lado.
+  · Coca Zero con sus fotos: en los combos, en la Dupla, en la Súper Promo
+    Pizzeta (viene la común puesta y se puede cambiar) y en Bebidas, con un
+    botón Común / Zero. El carrito, el WhatsApp y la cocina dicen «Zero».
+  · El estampado del vaso es un diseño propio con el nombre del local.
 
-REVISAR ANTES DE SUBIR
-  1. El botón «Agregar al Carrito» de la tarjeta de combos y Dupla sigue sin
-     preguntar la bebida: la pregunta está en «Ver en 3D».
-  2. La Coca Zero no tiene foto: se ve una botella dibujada. Pasen la foto.
-  3. La lata de la foto está en portugués («Cerveja»). Si la que venden es
-     otra, pasen la foto.
-  4. Las fotos parecen de catálogo de internet. Conviene usar las que les dé el
-     distribuidor, o propias.
-  5. El Combo Salchipapa no tiene elección de bebida.
+CONFIRMEN
+  1. Di por hecho que venden Coca Zero de 1,5 L, al mismo precio.
+  2. ¿El menú Z-Junior trae papas? En el 3D no se las puse.
+  3. En el Combo Salchipapa puse las mismas 3 bebidas que en los otros combos.
+
+PARA TENER EN CUENTA
+  · El botón «Agregar al Carrito» de las tarjetas sigue sin preguntar la bebida.
+  · «Pedir de nuevo» repite los productos, pero no recuerda Zero ni lo que se
+    sacó (SIN huevo, etc.).
+  · Si se acaba solo la Zero, no se puede marcar agotada aparte de la común.
+  · No lo pude probar en un celular real.
 
 DESPUÉS DE SUBIR (en un celular)
-  1. En Bebidas, miren que se vean las 3 fotos.
-  2. Abran un combo con «Ver en 3D», elijan la bebida y agréguenlo.
+  1. En Minutas, «Ver en 3D» en las papas y en la salchipapa.
+  2. En un combo, elijan Coca Zero y agréguenlo.
   Si ven la web vieja, ciérrenla y ábranla de nuevo.
