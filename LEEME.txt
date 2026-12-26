@@ -1,30 +1,36 @@
-Z18 · Las milanesas en 3D
-=========================
+Z18 · Las bebidas y la bebida de los combos
+===========================================
 
-SUBIR A GITHUB (los 2 juntos, en la misma subida):
+SUBIR A GITHUB (los 6 juntos, en la misma subida, sueltos como los demás):
   · app.js
   · burger3d.js
-index.html, styles.css y sw.js no cambian.
+  · styles.css
+  · coca-600.webp     (nuevo)
+  · coca-15.webp      (nuevo)
+  · smith44.webp      (nuevo)
+index.html y sw.js no cambian.
 
 QUÉ CAMBIA
-  · «Ver en 3D» en las 4 milanesas.
-  · La de una persona va sobre el papel a cuadros; la para 2, en la caja. Con papas,
-    pote de salsa y las bolitas de aluminio.
-  · Se puede sacar lo que trae (jamón, muzzarella, salsa, cheddar o panceta).
-  · Las papas se pueden pedir con cheddar y bacon (+$50) y se ven cambiar.
-  · «Separar capas» muestra la milanesa piso por piso.
-  · El carrito, el WhatsApp y las notas de cocina dicen qué se sacó.
-  · Hamburguesas y pizzas quedan como estaban.
+  · Las bebidas usan las fotos que mandaron (sin el fondo blanco): en la carta,
+    en el carrito, en las recompensas y en la escena 3D.
+  · «Ver en 3D» en las bebidas: en la Coca se pasa de 600 ml a 1,5 L, cambia el
+    precio y se compra desde ahí.
+  · En los combos de hamburguesa se elige la bebida (Coca 600, Coca Zero 600 o
+    Smith44) y aparece al lado. En la Súper Promo Dupla, igual.
+  · El carrito, el WhatsApp y las notas de cocina dicen qué bebida va.
+  · Napolitanas: milanesa, salsa, jamón, muzzarella y un poco más de salsa.
 
 REVISAR ANTES DE SUBIR
-  1. En las milanesas para 2, las papas con cheddar y bacon suman $50 una sola vez.
-     Si para las dos porciones tienen que ser $100, avisen.
-  2. No puse extras en las milanesas (huevo frito u otros). Si se venden, pasen
-     cuáles y a cuánto.
-  3. El 3D es ilustrativo. Miren que se parezca a lo que sale de la cocina.
+  1. El botón «Agregar al Carrito» de la tarjeta de combos y Dupla sigue sin
+     preguntar la bebida: la pregunta está en «Ver en 3D».
+  2. La Coca Zero no tiene foto: se ve una botella dibujada. Pasen la foto.
+  3. La lata de la foto está en portugués («Cerveja»). Si la que venden es
+     otra, pasen la foto.
+  4. Las fotos parecen de catálogo de internet. Conviene usar las que les dé el
+     distribuidor, o propias.
+  5. El Combo Salchipapa no tiene elección de bebida.
 
 DESPUÉS DE SUBIR (en un celular)
-  1. Abran una milanesa con «Ver en 3D», saquen algo, pidan las papas con cheddar
-     y agréguenla.
-  2. Miren que el carrito diga lo que eligieron.
+  1. En Bebidas, miren que se vean las 3 fotos.
+  2. Abran un combo con «Ver en 3D», elijan la bebida y agréguenlo.
   Si ven la web vieja, ciérrenla y ábranla de nuevo.

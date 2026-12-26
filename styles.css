@@ -1864,6 +1864,7 @@ body.con-barra #cartBtn { transform: none !important; }   /* los temas agrandan 
 @media (prefers-reduced-motion: reduce) { body.con-barra #cartBtn.bump, .barra-mas { animation: none; } .barra-mas { display: none; } }
 
 
+
 /* ───────── Ficha de la hamburguesa y de la pizzeta (3D) ───────── */
 .con-ficha .photo, .con-ficha h3 { cursor: pointer; }
 .ficha-abrir { position: absolute; right: .75rem; top: 1.75rem; z-index: 3; display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: 0 .9rem 0 .75rem; border-radius: 9999px; border: 1px solid rgb(255 255 255 / .28); background: rgb(12 9 8 / .74); color: #fff; font-size: .78rem; font-weight: 800; letter-spacing: .02em; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
@@ -1930,6 +1931,7 @@ body.con-barra #cartBtn { transform: none !important; }   /* los temas agrandan 
 .ficha-bebida.falta legend { color: rgb(var(--z-fire)); animation: ficha-falta .4s ease 2; }
 @keyframes ficha-falta { 50% { transform: translateX(.4rem); } }
 .ficha-nota { display: block; margin-top: 1.1rem; font-size: .8rem; font-weight: 700; }
+.ficha-nota[hidden] { display: none; }
 .ficha-nota input { display: block; width: 100%; min-height: 2.9rem; margin-top: .4rem; padding: 0 .9rem; border-radius: .8rem; border: 1px solid var(--z-hairline); background: var(--z-input); color: var(--z-ink); font-size: 1rem; font-weight: 500; }
 .ficha-pie { display: flex; flex: 0 0 auto; align-items: center; gap: .75rem; padding: .7rem 1.1rem calc(.7rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--z-border); background: var(--z-card); }
 .ficha-agregar { flex: 1; min-height: 3.1rem; border-radius: .9rem; font-size: .95rem; font-variant-numeric: tabular-nums; }
@@ -1948,3 +1950,8 @@ body.con-barra #cartBtn { transform: none !important; }   /* los temas agrandan 
   .ficha-cerrar { top: .8rem; right: .8rem; border-color: var(--z-hairline); background: var(--z-chip); color: var(--z-ink); }
 }
 @media (prefers-reduced-motion: reduce) { #ficha[open], .ficha-bebida.falta legend { animation: none; } .ficha-escena, .ficha-chip { transition: none; } }
+/* fotos de bebidas (envase entero sobre transparente): se ven completas, sin recortar ni taparles la base */
+img[src^="./coca-"], img[src^="./smith44"] { object-fit: contain !important; }
+.photo img[src^="./coca-"], .photo img[src^="./smith44"] { padding: .7rem 0 .35rem; }
+.photo:has(img[src^="./coca-"])::after, .photo:has(img[src^="./smith44"])::after { display: none; }
+.ficha-foto[src^="./coca-"], .ficha-foto[src^="./smith44"] { padding: 6rem 0 4.5rem; }
