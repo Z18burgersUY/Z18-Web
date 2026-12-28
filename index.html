@@ -231,6 +231,15 @@
       <span class="estado-punto" aria-hidden="true"></span>
       <span class="estado-textos"><b id="estadoTitulo" class="estado-titulo"></b><span id="estadoDetalle" class="estado-detalle"></span></span>
     </div>
+    <!-- Seguimiento del pedido: lo maneja app.js (sección «SEGUIMIENTO DEL PEDIDO») -->
+    <section id="seguimiento" hidden aria-labelledby="segTitulo">
+      <div class="seg">
+        <div class="seg-cab"><p id="segTitulo">Tu pedido <b id="segRef"></b></p><button id="segCerrar" type="button" aria-label="Ocultar el seguimiento">✕</button></div>
+        <p id="segEstado" role="status" aria-live="polite"></p>
+        <ol id="segPasos"></ol>
+        <p id="segNota"></p>
+      </div>
+    </section>
     <div class="mt-4 flex flex-wrap justify-center gap-2">
       <span class="chip"><svg class="ico text-fire" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><use href="#i-location-dot"/></svg> Paso de la Arena, Montevideo</span>
       <span class="chip"><svg class="ico text-gold" viewBox="0 0 640 512" aria-hidden="true" focusable="false"><use href="#i-motorcycle"/></svg> Delivery rápido</span>
@@ -401,6 +410,7 @@
     <button id="cartClose" type="button" aria-label="Cerrar carrito" class="grid h-11 w-11 place-items-center rounded-full border border-cardborder text-xl"><svg class="ico" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><use href="#i-xmark"/></svg></button>
   </div>
   <div id="cartScroll" class="flex-1 overflow-y-auto">
+    <button type="button" id="segCarrito" class="seg-mini" hidden></button>
     <div id="cartItems" class="space-y-3 p-4"></div>
     <!-- Datos del pedido: la cocina los necesita para preparar y entregar (teléfono y dirección de entrega, obligatorios; el nombre es opcional: sin nombre figura como «Cliente». Solo delivery, sin retiro en el local). Se recuerdan en este dispositivo. La lógica está en app.js («DATOS DE ENTREGA») -->
     <button type="button" id="entResumen" class="ent-resumen" hidden>
@@ -429,10 +439,23 @@
         <p id="entDireccionErr" class="err ent-err" role="alert"></p>
       </div>
     </form>
+    <fieldset id="pagoBox" class="pago" hidden>
+      <legend>¿Cómo pagás?</legend>
+      <div class="pago-opciones">
+        <label><input type="radio" name="pago" value="Efectivo"><span><i aria-hidden="true">💵</i>Efectivo</span></label>
+        <label><input type="radio" name="pago" value="Transferencia"><span><i aria-hidden="true">📲</i>Transferencia</span></label>
+        <label><input type="radio" name="pago" value="Débito"><span><i aria-hidden="true">💳</i>Débito</span></label>
+      </div>
+      <div id="pagoVuelto" hidden>
+        <label for="pagoCon">¿Con cuánto pagás? <small>(para llevarte el vuelto)</small></label>
+        <input id="pagoCon" class="inp" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="9" placeholder="Ej: 1000" aria-describedby="pagoInfo">
+        <p id="pagoInfo" role="status"></p>
+      </div>
+    </fieldset>
     <details id="notaBox" class="cart-bloque">
-      <summary><span aria-hidden="true">📝</span> ¿Alguna aclaración? (sin cebolla, forma de pago…)</summary>
+      <summary><span aria-hidden="true">📝</span> ¿Alguna aclaración? (sin cebolla, timbre roto…)</summary>
       <label for="note" class="sr-only">Aclaraciones (opcional)</label>
-      <textarea id="note" rows="2" placeholder="Sin cebolla, forma de pago…" class="w-full resize-none rounded-xl border border-cardborder bg-cardbg p-3 text-sm text-ink placeholder:text-muted2"></textarea>
+      <textarea id="note" rows="2" placeholder="Sin cebolla, timbre roto…" class="w-full resize-none rounded-xl border border-cardborder bg-cardbg p-3 text-sm text-ink placeholder:text-muted2"></textarea>
     </details>
   </div>
   <div class="safe-cart-bottom space-y-3 border-t border-cardborder bg-[var(--z-input)] p-4">

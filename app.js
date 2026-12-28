@@ -163,6 +163,10 @@ else HORARIO.forEach(fila => {                                         // una fi
 TURNOS.forEach(t => { t.sort((x, y) => x[0] - y[0]); const m = []; t.forEach(([a, c]) => { const u = m[m.length - 1]; if (u && a <= u[1]) u[1] = Math.max(u[1], c); else m.push([a, c]); }); t.length = 0; t.push(...m); });   // ordena y une los turnos que se pisan o se tocan (12–15 y 15–18 = un solo turno 12–18)
 // Días especiales cargados desde el panel (Actualización 8): { 'AAAA-MM-DD': [[abre, cierra], …] }; si hay uno para ese día, manda sobre el horario de la semana
 const EXCEPCIONES = {};
+// Feriados en los que el local no abre. Si desde el panel se carga un «día especial» para esa fecha, manda el panel.
+const FERIADOS = { '2026-12-31': 'Fin de año', '2027-01-01': 'Año Nuevo' };
+const ponerFeriados = () => Object.keys(FERIADOS).forEach(f => { EXCEPCIONES[f] = []; });
+ponerFeriados();
 const fechaIso = ms => new Date(ms - 3 * 3600000).toISOString().slice(0, 10);         // día en hora de Montevideo; ms = las 00:00 de ese día
 const turnosDelDia = (i, ms) => EXCEPCIONES[fechaIso(ms)] || TURNOS[(i + 7) % 7];
 // ¿Abierto en el instante `ms`? → { abierto: true, cierra } o { abierto: false, abre } (abre = el próximo turno, o null si no hay ninguno)
@@ -183,6 +187,9 @@ const cuandoEs = (ms, ahora) => {                                      // «hoy 
   const dif = Math.round((medianoche(ms) - medianoche(ahora)) / DIA_MS);
   return `${dif === 0 ? 'hoy' : dif === 1 ? 'mañana' : 'el ' + DIAS_LARGOS[diaDeSemana(ms)]} a las ${horaDe(ms)} hs`;
 };
+// Día cerrado entero (un feriado, o un «día especial: cerrados» del panel)
+const diaCerrado = ms => { const t = EXCEPCIONES[fechaIso(medianoche(ms))]; return !!t && !t.length; };
+const cerradoHoy = ms => diaCerrado(ms) && !estadoLocal(ms).abierto;
 // Lo que se escribe en la cabecera: el estado ('abierto' | 'pronto' | 'cerrado') y sus dos líneas
 const textoEstado = (e, ahora) => {
   if (!e.abierto) return { estado: 'cerrado', titulo: 'Cerrado ahora', detalle: e.abre ? `Abrimos ${cuandoEs(e.abre, ahora)}` : 'Consultanos por WhatsApp' };
@@ -199,6 +206,7 @@ const pintarEstadoLocal = () => {
     const ahora = Date.now(), e = estadoLocal(ahora), m = window.Z18Stock ? window.Z18Stock.modoLocal() : 'auto';
     const t = m === 'cerrado' ? { estado: 'cerrado', titulo: 'Cerrado por ahora', detalle: 'No estamos tomando pedidos' }
       : m === 'abierto' ? { estado: 'abierto', titulo: 'Abierto · tomando pedidos', detalle: 'Podés hacer tu pedido' }
+      : cerradoHoy(ahora) ? { estado: 'cerrado', titulo: 'Cerrado hoy', detalle: e.abre ? `Abrimos ${cuandoEs(e.abre, ahora)}` : 'Consultanos por WhatsApp' }
       : textoEstado(e, ahora), firma = `${t.estado}|${t.titulo}|${t.detalle}`;
     if (firma !== estadoFirma) {                                       // solo se toca la pantalla si algo cambió (el lector de pantalla no repite lo mismo)
       estadoFirma = firma; el.dataset.estado = t.estado; $('estadoTitulo').textContent = t.titulo; $('estadoDetalle').textContent = t.detalle;
@@ -445,11 +453,18 @@ const productoDe = n => {
 const oculto = n => !!(window.Z18Stock && window.Z18Stock.carta().ocultos.includes(productoDe(n)));
 const sinStock = n => !!(window.Z18Stock && window.Z18Stock.agotado(productoDe(n))) || oculto(n);   // oculto tampoco se puede pedir
 const agotadosEnCarrito = () => Object.keys(cart).filter(sinStock);
-const cerradoAMano = () => !!(window.Z18Stock && window.Z18Stock.modoLocal() === 'cerrado');
-const avisarCerrado = () => {                           // true = el local está cerrado a mano: no se envían pedidos
-  if (!cerradoAMano()) return false;
+const modoManual = () => (window.Z18Stock ? window.Z18Stock.modoLocal() : 'auto');
+// No se toman pedidos: cerrado a mano, o un día cerrado entero (salvo que en el panel se haya puesto «Abierto»)
+const sinPedidos = () => modoManual() === 'cerrado' || (modoManual() !== 'abierto' && cerradoHoy(Date.now()));
+const textoCerrado = () => {
+  if (modoManual() === 'cerrado') return 'Ahora estamos cerrados: no se pueden enviar pedidos. Tu carrito queda guardado.';
+  const ahora = Date.now(), e = estadoLocal(ahora);
+  return `Hoy estamos cerrados: no se pueden enviar pedidos.${e.abre ? ` Abrimos ${cuandoEs(e.abre, ahora)}.` : ''} Tu carrito queda guardado.`;
+};
+const avisarCerrado = () => {                           // true = hoy no se envían pedidos
+  if (!sinPedidos()) return false;
   renderCart(); setCart(true);
-  toast('Ahora estamos cerrados y no tomamos pedidos. Tu carrito queda guardado.', 4500);
+  toast(textoCerrado(), 4500);
   return true;
 };
 const avisarAgotados = () => {                          // true = no se puede enviar todavía
@@ -560,10 +575,9 @@ const ajustarMejora = () => {
 const orderText = ref => {
   const note = $('note').value.trim(), d = datosEntrega();
   const who = d.nombre ? `Soy ${d.nombre}${d.telefono ? ' (' + d.telefono + ')' : ''}. ` : d.telefono ? `Mi teléfono es ${d.telefono}. ` : '';   // sin nombre (es opcional) igual va el teléfono
-  const prefs = user && (paymentMethod || kitchenNotes)
-    ? '\n\n' + [paymentMethod && `Método de pago preferido: ${paymentMethod}`, kitchenNotes && `Notas de cocina: ${kitchenNotes}`].filter(Boolean).join('\n')
-    : '';
-  const dest = d.direccion ? `\n\nDelivery a: ${d.direccion}` : '';
+  const prefs = user && kitchenNotes ? `\n\nNotas de cocina: ${kitchenNotes}` : '';
+  const pago = textoPago();
+  const dest = (pago ? `\n${pago}` : '') + (d.direccion ? `\n\nDelivery a: ${d.direccion}` : '');
   return `¡Hola Z18! ${who}Quiero hacer este pedido:\n\n`
     + Object.entries(cart).map(([n, q]) => `• ${q} x ${n} — ${money(PRICE[n] * q)}` + detallesDe(n).map(d => `\n    ↳ ${d.q}: ${d.texto}`).join('')).join('\n')
     + `\n\nTotal: ${money(total())} (envío a coordinar)` + dest + (note ? `\n\nAclaraciones: ${note}` : '') + prefs + (ref ? `\n\nPedido N° ${ref}` : '');
@@ -616,8 +630,9 @@ const renderCart = () => {
   pintarEntrega();                                    // sin productos no hay datos de entrega que pedir
   $('cartCuenta').textContent = c ? `${c} ${c === 1 ? 'producto' : 'productos'}` : '';
   $('notaBox').hidden = !c;
-  $('send').classList.toggle('opacity-40', !c || cerradoAMano());
-  if ($('cerradoAviso')) $('cerradoAviso').hidden = !cerradoAMano();
+  $('send').classList.toggle('opacity-40', !c || sinPedidos());
+  if ($('cerradoAviso')) { const x = sinPedidos(); $('cerradoAviso').hidden = !x; if (x) $('cerradoAviso').textContent = textoCerrado(); }
+  pintarPago();
   $('send').classList.toggle('pointer-events-none', !c);
   $('send').setAttribute('aria-disabled', String(!c));
   updateSend();
@@ -666,7 +681,9 @@ document.addEventListener('click', e => {
     }
     change(n, b.dataset.dec !== undefined ? -1 : 1);
     if (b.dataset.add !== undefined) {
-      toast(`Agregado: ${n}`);
+      const zero = !!b.closest('#drinksGrid .menu-card[data-sabor="Zero"]');
+      if (zero) { detalles.push({ base: n, extras: [], en: [], sin: [], nota: '', pz: 0, incluye: [], faltan: 0, bebida: 'Zero' }); renderCart(); }
+      toast(`Agregado: ${n}${zero ? ' (Zero)' : ''}`);
       const cb = $('cartBtn'); if (cb) { cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); }
     }
   } catch (err) {
@@ -705,6 +722,45 @@ document.addEventListener('z18:stock', () => { renderCart(); if ($('zRewards').c
    Se rellenan solos con lo último que se usó en este dispositivo (localStorage z18_pedido) o con los datos de la cuenta, y se borran al cerrar sesión.
    Van en el mensaje de WhatsApp y, con cocina.js, también a la pantalla de cocina (admin.html). Los límites son los mismos que valida firestore.rules. */
 const ENT_KEY = 'z18_pedido', ENT_MIN_DIRECCION = 5;
+/* ¿Cómo pagás? El método queda guardado en el dispositivo; el «con cuánto» es de cada pedido y no se guarda. */
+const PAGO_KEY = 'z18_pago';
+const pagoRadios = () => [...document.querySelectorAll('input[name="pago"]')];
+const pagoMetodo = () => { const r = pagoRadios().find(x => x.checked); return r ? r.value : ''; };
+const pagoGuardado = () => { try { return localStorage.getItem(PAGO_KEY) || ''; } catch (e) { return ''; } };
+const elegirPago = m => { pagoRadios().forEach(r => { r.checked = r.value === m; }); };
+const pagaCon = () => (pagoMetodo() === 'Efectivo' && $('pagoCon') ? Number($('pagoCon').value.trim().replace(/[.,]\d{1,2}$/, '').replace(/\D/g, '')) || 0 : 0);   // «1.000», «$ 1000» y «1000,00» son 1000
+const textoPago = () => {                             // lo que va en el mensaje de WhatsApp y a la cocina
+  const m = pagoMetodo(), con = pagaCon(), t = total();
+  if (!m) return '';
+  if (!con || con < t) return `Pago: ${m}`;
+  return con === t ? `Pago: ${m} (justo, sin vuelto)` : `Pago: ${m}, paga con ${money(con)} (vuelto ${money(con - t)})`;
+};
+function pintarPago() {
+  const caja = $('pagoBox');
+  if (!caja) return;
+  const c = count(), t = total(), con = pagaCon(), info = $('pagoInfo');
+  caja.hidden = !c;
+  $('pagoVuelto').hidden = pagoMetodo() !== 'Efectivo';
+  info.textContent = !con || !c ? '' : con < t ? `No alcanza: el total es ${money(t)}.` : con === t ? 'Justo, sin vuelto.' : `Tu vuelto: ${money(con - t)}`;
+  info.classList.toggle('mal', !!con && con < t);
+}
+const validarPago = () => {                            // un monto que no llega al total es un error de tipeo: se avisa antes de enviar
+  const con = pagaCon();
+  if (!con || con >= total()) return true;
+  setCart(true); pintarPago(); $('pagoCon').focus();
+  toast(`Con ${money(con)} no alcanza: el total es ${money(total())}.`, 4000);
+  return false;
+};
+if ($('pagoBox')) {
+  elegirPago(pagoGuardado());
+  $('pagoBox').addEventListener('change', () => { try { localStorage.setItem(PAGO_KEY, pagoMetodo()); } catch (e) {} pintarPago(); updateSend(); });
+  $('pagoBox').addEventListener('input', () => { pintarPago(); updateSend(); });
+}
+const limpiarPago = () => {
+  try { localStorage.removeItem(PAGO_KEY); } catch (e) {}
+  elegirPago(''); if ($('pagoCon')) $('pagoCon').value = '';
+  pintarPago();
+};
 const NOMBRE_SIN_DATO = 'Cliente';                    // cómo figura en la cocina quien no escribió su nombre
 const ENT_CAMPOS = ['nombre', 'telefono', 'direccion'];
 const ENT_ID = { nombre: 'entNombre', telefono: 'entTelefono', direccion: 'entDireccion' };
@@ -744,6 +800,7 @@ const cargarEntrega = () => {                         // rellena SOLO los campos
 const limpiarEntrega = () => {                        // al cerrar sesión no queda nada de la persona anterior, ni en pantalla ni en el dispositivo
   ['entNombre', 'entTelefono', 'entDireccion'].forEach(id => { $(id).value = ''; });
   try { localStorage.removeItem(ENT_KEY); } catch (e) {}
+  limpiarPago();
   ENT_CAMPOS.forEach(c => entPintar(c, ''));
   entPlegado = false; pintarEntrega();
   updateSend();
@@ -1188,7 +1245,7 @@ let upsellListoEn = 0;      // performance.now() desde el que se puede contestar
 const upsellListo = () => performance.now() >= upsellListoEn;
 
 // Manda el pedido a la pantalla de cocina (cocina.js). Devuelve el código de 4 letras con el que quedó («Pedido N° ABCD») o '' si no se pudo: el WhatsApp sale igual.
-const notasCocina = () => [...[...new Set(detalles.map(d => d.base))].flatMap(n => detallesDe(n).map(d => `${n} (${d.q}): ${d.texto}`)), $('note').value.trim(), user && kitchenNotes ? `Notas de cocina: ${kitchenNotes}` : '', user && paymentMethod ? `Método de pago preferido: ${paymentMethod}` : ''].filter(Boolean).join('\n');
+const notasCocina = () => [textoPago(), ...[...new Set(detalles.map(d => d.base))].flatMap(n => detallesDe(n).map(d => `${n} (${d.q}): ${d.texto}`)), $('note').value.trim(), user && kitchenNotes ? `Notas de cocina: ${kitchenNotes}` : ''].filter(Boolean).join('\n');
 const avisarCocina = () => {
   try {
     if (!window.Z18Cocina) return '';
@@ -1197,13 +1254,14 @@ const avisarCocina = () => {
   } catch (e) { console.error('[Z18] No se pudo avisar a la cocina:', e); return ''; }
 };
 const goToWhatsApp = () => {
-  if (avisarCerrado() || avisarAgotados()) return;
+  if (avisarCerrado() || avisarAgotados() || !validarPago()) return;
   updateSend();
   const snap = { items: Object.entries(cart).map(([n, q]) => ({ n, q, p: PRICE[n] })), total: total(), note: $('note').value.trim(), ...(detalles.length ? { det: limpiarDetalles(detalles) } : {}) };
   if (snap.items.length) guardarUltimo(snap);                           // «Lo de siempre»: el último pedido queda en este celular (sección «LO DE SIEMPRE»)
   const ref = avisarCocina();                                           // síncrono: window.open sigue dentro del toque del cliente (si no, el navegador bloquea la ventana)
   if (ref) $('send').href = waRaw(orderText(ref));                      // el mismo código que ve la cocina: cliente y local se entienden por «Pedido N° ABCD»
   window.open($('send').href, '_blank', 'noopener');
+  if (ref) empezarSeguimiento();
   if (user && user.uid && snap.items.length) recordOrder(snap).catch(e => console.error('[Z18] No se pudo guardar el pedido en el historial:', e));
 };
 // Guarda el pedido en el historial del cliente (Firestore: users/{uid}/orders) y lo vuelve a leer para mostrarlo
@@ -1250,6 +1308,7 @@ $('send').addEventListener('click', e => {
   e.preventDefault();
   if (avisarCerrado() || avisarAgotados()) return;
   if (!validarEntrega(true)) { toast('Completá tus datos para enviar el pedido.', 2600); return; }   // sin nombre, teléfono y entrega la cocina no puede preparar ni entregar
+  if (!validarPago()) return;
   if (!openUpsell()) goToWhatsApp();          // ofertas bloqueadas o ya agregadas: directo a WhatsApp
 });
 $('upsellNo').onclick = () => { if (!upsellListo()) return; vibrate(); rejectUpsell(); };
@@ -1902,6 +1961,7 @@ const loadProfile = async () => {
     favoriteBurger = FAV_ITEMS.some(x => x.n === d.favoriteBurger) ? d.favoriteBurger : '';
     paymentMethod = PAY_METHODS.includes(d.paymentMethod) ? d.paymentMethod : '';
     kitchenNotes = typeof d.kitchenNotes === 'string' ? d.kitchenNotes : '';
+    if (paymentMethod && !pagoGuardado() && !pagoMetodo()) { elegirPago(paymentMethod); pintarPago(); }
     perfilListo = true;                                                 // ya hay saldo y misiones de verdad: los avisos personales se pueden armar
   }
   if (orders) userOrders = mezclarPedidos(orders, favs);
@@ -2053,10 +2113,10 @@ const AVISOS_REGLAS = [
 
   // 2 · Rescate de Miércoles: miércoles y jueves (con sesión, mientras no la haya cobrado esta semana). Lunes y martes el local está cerrado.
   c => {
-    if (c.dia !== DIA.mie && c.dia !== DIA.jue) return null;
+    if ((c.dia !== DIA.mie && c.dia !== DIA.jue) || diaCerrado(c.ahora)) return null;
     const m = mision('rescateMiercoles'); if (!m) return null;
     if (c.cuenta && (!c.listo || semanalHecha(m))) return null;
-    const miercoles = c.dia === DIA.mie, pts = ptsLargo(m.etiqueta);
+    const miercoles = c.dia === DIA.mie && !diaCerrado(c.ahora + DIA_MS), pts = ptsLargo(m.etiqueta);      // si mañana está cerrado, hoy es la última chance
     return {
       id: `miercoles:${c.sem}:${c.dia}`, orden: 20, icono: m.icono, etiqueta: 'Misión del día',
       titulo: miercoles ? `¡Hoy es Miércoles de ${m.etiqueta}!` : 'Último día de Rescate de Miércoles',
@@ -2315,6 +2375,7 @@ $('prefsSave').onclick = async () => {
     const save = f.setDoc(f.doc(f.db, 'users', uid), { paymentMethod: pay, kitchenNotes: notes }, { merge: true });
     await Promise.race([save, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))]);
     paymentMethod = pay; kitchenNotes = notes; prefsDirty = false; $('kitchenNotes').value = notes;
+    if (pay) { elegirPago(pay); try { localStorage.setItem(PAGO_KEY, pay); } catch (e) {} pintarPago(); }
     setPrefsMsg('✓ Preferencias guardadas', true); toast('Guardamos tus preferencias ✓');
   } catch (e) {
     console.error('[Z18] No se pudo guardar las preferencias:', e);
@@ -2340,6 +2401,7 @@ $('logout').onclick = () => {
   user = null; try { localStorage.removeItem('z18_session'); } catch (e) {}
   limpiarEntrega();                                                        // los datos de entrega no se quedan en un dispositivo compartido
   limpiarUltimo();                                                         // …ni «lo de siempre»
+  dejarSeguimiento();                                                      // …ni el seguimiento del pedido
   loadFirebase().then(f => f.signOut(f.auth)).catch(() => {});   // correo, Google o Facebook: las 3 cierran sesión en Firebase
   puntosZ = lifetimeZ = 0; bono500Z = false; misionesZ = {}; semBorrador = {}; semMsg = {}; semEnCurso = {}; semVista = null; clearTimeout(lunesTimer); canjeArmado = null; msgCodigoZ(''); $('zCode').value = ''; favoriteBurger = paymentMethod = kitchenNotes = ''; userOrders = []; favEnVuelo.clear(); histVisibles = HIST_INICIAL; prefsDirty = false; perfilListo = false; setPrefsMsg('');   // que la próxima cuenta no vea estos datos
   paintProfile();
@@ -2686,6 +2748,7 @@ const aplicarHorario = () => {
   const h = window.Z18Stock && window.Z18Stock.horario();
   TURNOS.forEach((t, i) => { t.length = 0; t.push(...(h ? fusionarTurnos(turnosDeTexto(h.dias[Object.keys(DIA)[i]])) : TURNOS_BASE[i])); });
   Object.keys(EXCEPCIONES).forEach(k => delete EXCEPCIONES[k]);
+  ponerFeriados();
   if (h) h.excepciones.forEach(x => { EXCEPCIONES[x.fecha] = fusionarTurnos(turnosDeTexto(x.turnos)); });
   pintarEstadoLocal();
   pintarTablaHorarios();
@@ -2780,7 +2843,8 @@ function pintarTablaHorarios() {
     caja.append(nodo('p', 'hor-titulo', 'Días especiales'));
     especiales.forEach(f => {
       const ms = Date.parse(`${f}T00:00:00-03:00`), nombre = DIAS_LARGOS[diaDeSemana(ms)];
-      const nota = h.excepciones.filter(x => x.fecha === f).map(x => x.nota).filter(Boolean).pop();
+      const delPanel = ((h && h.excepciones) || []).filter(x => x.fecha === f);
+      const nota = delPanel.length ? delPanel.map(x => x.nota).filter(Boolean).pop() : FERIADOS[f];
       const p = fila(`${nombre[0].toUpperCase()}${nombre.slice(1)} ${f.slice(8)}/${f.slice(5, 7)}`, EXCEPCIONES[f], nota);
       if (f === desde) p.classList.add('hoy');
       caja.append(p);
@@ -3311,7 +3375,9 @@ function pintarBarra(c, t) {
   document.addEventListener('click', e => {
     const t = e.target.closest('.ficha-abrir, .con-ficha .photo, .con-ficha h3');
     const d = t && datos(t.closest(GRILLAS));
-    if (d) abrir(d);
+    if (!d) return;
+    abrir(d);
+    if (d.suelta && d.caja.dataset.sabor === 'Zero') elegirSabor('Zero');      // la tarjeta ya estaba en Zero
   });
   ponerBotones();
   // si el local marca algo agotado con la ficha abierta, ese extra desaparece (del 3D y del precio)
@@ -3329,3 +3395,107 @@ function pintarBarra(c, t) {
   }, 0));
   window.Z18Ficha = { abrir: n => { const c = [...document.querySelectorAll(GRILLAS)].find(x => nombreDe(x) === n), d = c && datos(c); if (d) abrir(d); }, visor: () => visor, receta, capasDe, recetaPizza, pizza: () => P, recetaMila, mila: () => M };
 })();
+
+/* ═══ SEGUIMIENTO DEL PEDIDO ═══
+   Muestra el estado que el local marca en el panel de cocina (pedidos/{id}). Solo aparece si se puede leer: sin la regla nueva de Firestore,
+   sin conexión o sin cocina.js no se muestra nada y el pedido por WhatsApp sigue igual. Se guarda en este celular (z18_seguimiento). */
+const SEG_KEY = 'z18_seguimiento', SEG_VIDA_MS = 4 * 3600e3, SEG_FIN_MS = 30 * 60e3;
+const SEG_PASOS = [['pendiente', 'Recibido'], ['preparando', 'En preparación'], ['listo', 'En camino'], ['entregado', 'Entregado']];
+const SEG_AVISO = { preparando: 'está en preparación 👨‍🍳', listo: 'va en camino 🛵', entregado: 'fue entregado ✅', cancelado: 'fue cancelado. Consultanos por WhatsApp.' };
+let seg = null, segCorte = null, segTimer = null, segVisible = false;
+const segVigente = s => !!s && Date.now() - s.t < SEG_VIDA_MS && (!s.fin || Date.now() - s.fin < SEG_FIN_MS);
+const segGuardar = () => { try { if (seg) localStorage.setItem(SEG_KEY, JSON.stringify(seg)); else localStorage.removeItem(SEG_KEY); } catch (e) {} };
+function pintarSeguimiento() {
+  const caja = $('seguimiento');
+  if (!caja) return;
+  clearTimeout(segTimer);
+  if (seg && !segVigente(seg)) return dejarSeguimiento();
+  const ver = segVisible && !!seg && !!seg.estado;
+  caja.hidden = !ver; $('segCarrito').hidden = !ver;
+  if (!ver) return;
+  const i = SEG_PASOS.findIndex(p => p[0] === seg.estado), cancelado = seg.estado === 'cancelado';
+  const nombre = cancelado ? 'Cancelado' : (SEG_PASOS[i] || SEG_PASOS[0])[1];
+  caja.dataset.estado = seg.estado;
+  $('segRef').textContent = `N° ${seg.ref}`;
+  if ($('segEstado').textContent !== nombre) $('segEstado').textContent = nombre;
+  $('segPasos').hidden = cancelado;
+  $('segPasos').innerHTML = SEG_PASOS.map(([, t], k) => `<li class="${k < i || seg.estado === 'entregado' ? 'hecho' : k === i ? 'ahora' : ''}"${k === i ? ' aria-current="step"' : ''}><span>${t}</span></li>`).join('');
+  $('segNota').textContent = cancelado ? 'Si tenés dudas, escribinos por WhatsApp.' : seg.estado === 'pendiente' ? 'Si todavía no mandaste el mensaje de WhatsApp, envialo para confirmar.' : '';
+  $('segCarrito').textContent = `🛵 Pedido N° ${seg.ref}: ${nombre}`;
+  segTimer = alCabo(pintarSeguimiento, Math.min(seg.t + SEG_VIDA_MS, seg.fin ? seg.fin + SEG_FIN_MS : Infinity) - Date.now());
+}
+function dejarSeguimiento() {
+  if (segCorte) segCorte();
+  segCorte = null; seg = null; segVisible = false; clearTimeout(segTimer);
+  segGuardar();
+  if ($('seguimiento')) { $('seguimiento').hidden = true; $('segCarrito').hidden = true; }
+}
+function seguirPedido() {
+  if (segCorte) segCorte();
+  segCorte = null;
+  if (!seg || !$('seguimiento') || !window.Z18Cocina || !window.Z18Cocina.seguir) return;
+  const id = seg.id;
+  segCorte = window.Z18Cocina.seguir(id, estado => {
+    if (!seg || seg.id !== id) return;
+    if (!SEG_PASOS.some(p => p[0] === estado) && estado !== 'cancelado') { segVisible = false; return pintarSeguimiento(); }
+    const antes = seg.estado;
+    seg.estado = estado; segVisible = true;
+    if (estado === 'entregado' || estado === 'cancelado') seg.fin = seg.fin || Date.now(); else delete seg.fin;
+    segGuardar();
+    pintarSeguimiento();
+    if (antes && antes !== estado && SEG_AVISO[estado]) { toast(`Tu pedido N° ${seg.ref} ${SEG_AVISO[estado]}`, 4500); vibrate(120); }
+  });
+}
+function empezarSeguimiento() {
+  const u = window.Z18Cocina && window.Z18Cocina.ultimo && window.Z18Cocina.ultimo();
+  if (!u) return;
+  u.envio.then(r => {
+    if (!r || !r.ok) return;
+    if (seg && seg.id === u.id) return;                  // el mismo pedido reenviado: ya se está siguiendo
+    seg = { id: u.id, ref: u.ref, t: Date.now() }; segVisible = false;
+    segGuardar(); pintarSeguimiento(); seguirPedido();
+  });
+}
+if ($('seguimiento')) {
+  $('segCerrar').onclick = dejarSeguimiento;
+  $('segCarrito').onclick = () => { setCart(false); $('seguimiento').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); };
+  try {
+    const g = JSON.parse(localStorage.getItem(SEG_KEY));
+    if (g && typeof g.id === 'string' && /^[A-Z2-9]{16,40}$/.test(g.id) && typeof g.ref === 'string' && typeof g.t === 'number' && segVigente(g)) {
+      seg = g;
+      if (window.Z18Cocina) seguirPedido(); else addEventListener('DOMContentLoaded', seguirPedido, { once: true });   // cocina.js va con «defer»: se carga después de app.js
+    }
+    else if (g) segGuardar();
+  } catch (e) {}
+}
+
+/* ═══ COMÚN O ZERO en la tarjeta de las Coca (mismo precio): cambia la foto, la consulta por WhatsApp y lo que se agrega al carrito ═══ */
+const pintarSaborTarjeta = caja => {
+  const zero = caja.dataset.sabor === 'Zero', n = decodeURIComponent(caja.querySelector('[data-add]').dataset.add), foto = caja.querySelector('.photo');
+  caja.querySelectorAll('.sabor-card button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.sab === 'Zero') === zero)));
+  let z = foto.querySelector('.foto-zero');
+  if (zero && !z) {
+    z = document.createElement('img'); z.className = 'foto-zero'; z.alt = n.replace('Coca-Cola', 'Coca-Cola Zero');
+    z.onerror = () => z.remove();                       // si la foto de la Zero no está subida, queda la de siempre
+    z.src = `./coca-zero-${/600/.test(n) ? '600' : '15'}.webp`;
+    const comun = foto.querySelector('img');
+    if (comun) comun.after(z); else foto.prepend(z);
+  } else if (!zero && z) z.remove();
+  const consulta = caja.querySelector('a[href^="https://wa.me/"]');
+  if (consulta) consulta.href = wa(`${zero ? n.replace('Coca-Cola', 'Coca-Cola Zero') : n} (${money(PRICE[n])})`);
+};
+const ponerSabores = () => document.querySelectorAll('#drinksGrid .menu-card').forEach(caja => {
+  const b = caja.querySelector('[data-add]'), n = b ? decodeURIComponent(b.dataset.add) : '';
+  if (!/^Coca-Cola (600 ml|1\.5 L)$/.test(n) || caja.querySelector('.sabor-card')) return;
+  const g = document.createElement('div');
+  g.className = 'sabor-card'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', `Sabor de la ${n}`);
+  g.innerHTML = ['Común', 'Zero'].map(x => `<button type="button" data-sab="${x}" aria-pressed="${x === 'Común'}">${x}</button>`).join('');
+  g.addEventListener('click', e => {
+    const x = e.target.closest('button');
+    if (!x) return;
+    vibrate(); caja.dataset.sabor = x.dataset.sab; pintarSaborTarjeta(caja);
+  });
+  caja.querySelector('[data-add]').parentElement.before(g);
+});
+ponerSabores();
+document.addEventListener('z18:carta', () => document.querySelectorAll('#drinksGrid .menu-card[data-sabor]').forEach(pintarSaborTarjeta));   // un cambio de precio rehace el enlace

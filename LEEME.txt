@@ -1,35 +1,43 @@
-Z18 — «Pedir de nuevo» ahora se acuerda de los detalles
+Z18 — Cómo pagás, seguimiento del pedido, Coca Zero y cerrado el 31 y el 1
 
-QUÉ SUBIR A GITHUB (los 4 juntos, reemplazando los que ya están)
+1) SUBIR A GITHUB (los 4 juntos, reemplazando los que ya están)
 - app.js
-- burger3d.js
-- coca-zero-600.webp
-- coca-zero-15.webp
+- index.html
+- styles.css
+- cocina.js
 
-Van los cuatro porque lo de la Zero y las papas 3D todavía no aparece
-subido. Con estos cuatro queda todo al día.
+2) EN FIREBASE (solo para el seguimiento del pedido)
+a. Entrá a la consola de Firebase, al proyecto de la web.
+b. Firestore Database > Reglas.
+c. Buscá la línea:   match /databases/{database}/documents {
+d. Pegá justo debajo todo lo que dice reglas-seguimiento.txt
+e. Tocá «Publicar».
+No borres nada de lo que ya está. Si no hacés este paso, el seguimiento no
+aparece, pero todo lo demás funciona igual.
 
 QUÉ CAMBIA
-Al repetir un pedido, desde «Lo de siempre» o desde el historial de la
-cuenta, vuelven también:
-- la Coca Zero
-- lo que se sacó (por ejemplo, SIN huevo)
-- los agregados
-- los gustos de las pizzetas
-- la bebida del combo
-- la aclaración de cada producto
-El historial y «Lo de siempre» ahora muestran esas aclaraciones.
-
-Si ese día algo está agotado, no se agrega y se le avisa al cliente.
+- Carrito: «¿Cómo pagás?» (Efectivo, Transferencia o Débito). Con efectivo
+  pregunta con cuánto paga y calcula el vuelto. Llega al WhatsApp y al panel
+  de cocina. Es opcional.
+- Seguimiento: después de pedir, el cliente ve arriba de todo
+  Recibido > En preparación > En camino > Entregado.
+- Coca-Cola 600 ml y 1,5 L: botón Común / Zero en la tarjeta.
+- 31/12 y 1/1: la web dice «Cerrado hoy» y no deja enviar pedidos.
+  Los «días especiales» cerrados que carguen desde el panel tampoco van a
+  dejar enviar.
 
 PARA SABER
-- Solo se acuerdan los pedidos que se hagan después de subir esto. Los
-  anteriores se repiten como antes, sin detalles.
-- La nota general del carrito no se repite, solo las de cada producto.
-- Probado en la computadora, con una base de datos simulada para la parte
-  de la cuenta. Falta probarlo en un celular y en la web publicada.
+- El seguimiento muestra lo que marquen en el panel de cocina. Si no marcan
+  nada, el pedido queda en «Recibido».
+- La tarjeta se va sola a las 4 horas, o 30 minutos después de entregado.
+- Si el 31 o el 1 terminan abriendo, carguen en el panel un día especial con
+  el horario.
+- Los lunes y martes siguen como antes.
+- Probado en la computadora, con una base de datos simulada. Falta probarlo
+  en un celular, y las reglas nuevas no se pudieron probar en Firebase.
 
-CÓMO PROBARLO
-1. Hacé un pedido con algo cambiado (una Zero, una hamburguesa sin bacon).
-2. Volvé a entrar y tocá «Pedir lo de siempre».
-3. Revisá que en el carrito aparezcan los mismos cambios.
+CÓMO PROBARLO (con el local abierto)
+1. Hacé un pedido de prueba desde el celular, pagando en efectivo.
+2. Abrí el panel de cocina y pasalo a «En preparación».
+3. Volvé a la web: la tarjeta tiene que cambiar sola.
+4. Cancelá el pedido de prueba desde el panel.

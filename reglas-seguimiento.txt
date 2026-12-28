@@ -1,0 +1,5 @@
+    // ── Seguimiento del pedido: cada cliente puede ver SOLO el pedido que mandó él ──
+    // Se SUMA a las reglas que ya están: no borres ni cambies ninguna.
+    match /pedidos/{pedidoId} {
+      allow get: if request.auth != null && resource.data.uid == request.auth.uid;
+    }

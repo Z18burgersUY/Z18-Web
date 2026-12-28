@@ -146,12 +146,25 @@
   }
 
   // ───────────────────────── 4) registrar: lo único que llama la web ─────────────────────────
+  let ultimoEnvio = null;
   function registrar(datos) {
     const prep = preparar(datos);
     if (!prep.ok) { console.warn('[Z18 cocina] Pedido no registrado en cocina (falta o es inválido: ' + prep.motivo + '). El WhatsApp sale igual.'); return null; }
-    enviar(prep);                                     // sin esperar: no puede frenar la apertura de WhatsApp
+    ultimoEnvio = { id: prep.id, ref: prep.ref, envio: enviar(prep) };   // sin esperar: no puede frenar la apertura de WhatsApp
     return prep.ref;
   }
 
-  window.Z18Cocina = { registrar, preparar, enviar, calentar, telefono: telefonoLimpio, version: '1.1' };   // telefono(): la web lo usa para validar el teléfono del formulario con la MISMA regla que las reglas de Firestore
+  // ───────────────────────── 5) seguir: el estado de MI pedido, en vivo (lo marca el local en el panel) ─────────────────────────
+  // alCambiar(estado) recibe 'pendiente' | 'preparando' | 'listo' | 'entregado' | 'cancelado', o null si no se puede leer. Devuelve la función que corta la escucha.
+  function seguir(id, alCambiar) {
+    let corte = null, cortado = false;
+    conexion().then(({ db, F }) => {
+      if (cortado) return;
+      corte = F.onSnapshot(F.doc(db, 'pedidos', id), s => alCambiar(s.exists() ? s.data().estado : null),
+        e => { console.warn('[Z18 cocina] No se puede seguir el pedido (' + ((e && e.code) || 'error') + ').'); alCambiar(null); });
+    }).catch(() => alCambiar(null));
+    return () => { cortado = true; if (corte) corte(); };
+  }
+
+  window.Z18Cocina = { registrar, preparar, enviar, calentar, seguir, ultimo: () => ultimoEnvio, telefono: telefonoLimpio, version: '1.2' };   // telefono(): la web lo usa para validar el teléfono del formulario con la MISMA regla que las reglas de Firestore
 })();
