@@ -1,0 +1,45 @@
+/* ═══ CREÁ TU HAMBURGUESA (se está probando en prueba.html). Reusa las clases de la ficha 3D (styles.css). ═══ */
+.cr-entrada { display: flex; width: 100%; align-items: center; gap: .9rem; margin-bottom: 1.25rem; padding: 1rem 1.1rem; border-radius: 1.1rem; border: 1.5px solid rgb(var(--z-fire) / .65); background: linear-gradient(120deg, rgb(var(--z-fire) / .22), rgb(var(--z-gold) / .1)), var(--z-card); color: var(--z-ink); text-align: left; }
+.cr-entrada .cr-ico { font-size: 2rem; line-height: 1; }
+.cr-entrada > span:nth-child(2) { flex: 1; min-width: 0; }
+.cr-entrada b { display: block; font-size: 1.05rem; font-weight: 800; }
+.cr-entrada small { display: block; font-size: .78rem; color: var(--z-muted); }
+.cr-entrada em { font-style: normal; font-weight: 800; font-size: .8rem; padding: .45rem .8rem; border-radius: 9999px; background: rgb(var(--z-fire)); color: #111; }
+
+#creador { position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 34rem; height: 94dvh; max-height: 94dvh; padding: 0; border: 1px solid var(--z-border); border-bottom: 0; border-radius: 1.4rem 1.4rem 0 0; background: var(--z-card); color: var(--z-ink); overflow: hidden; }
+#creador::backdrop { background: rgb(0 0 0 / .72); }
+#creador .ficha-escena { height: 38dvh; }
+#creador .ficha-escena.separada { height: 58dvh; }
+#crTitulo:focus { outline: none; }
+.cr-cartel { margin-top: .5rem; padding: .5rem .75rem; border-radius: .7rem; background: rgb(var(--z-gold) / .16); font-size: .84rem; font-weight: 700; }
+.cr-cartel:empty { display: none; }
+#creador .ficha-chip { flex-wrap: wrap; row-gap: 0; }
+#creador .ficha-chip:disabled { opacity: .45; }
+.cr-fila { display: flex; gap: .5rem; align-items: flex-end; }
+.cr-fila input { flex: 1; min-width: 0; }
+.cr-fila button { min-height: 2.9rem; padding: 0 1rem; border-radius: .8rem; font-size: .85rem; }
+.cr-sub { margin-top: 1.1rem; font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.cr-mias li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .6rem 0; border-bottom: 1px dashed var(--z-hairline); }
+.cr-mias li > span { flex: 1 1 100%; min-width: 0; }
+.cr-mias b { display: block; font-size: .92rem; }
+.cr-mias small { display: block; font-size: .74rem; line-height: 1.4; color: var(--z-muted); }
+.cr-mias button { min-height: 2.4rem; padding: 0 .85rem; border-radius: 9999px; border: 1.5px solid var(--z-hairline); background: var(--z-chip); font-size: .78rem; font-weight: 700; }
+.cr-det { margin-top: 1rem; border: 1px solid var(--z-hairline); border-radius: .8rem; padding: 0 .85rem; }
+.cr-det summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-size: .82rem; font-weight: 800; }
+.cr-det ul { padding-bottom: .7rem; }
+.cr-det li { display: flex; justify-content: space-between; gap: .75rem; font-size: .8rem; line-height: 1.7; }
+.cr-det li:last-child { border-top: 1px solid var(--z-hairline); margin-top: .3rem; padding-top: .3rem; font-weight: 800; }
+.cr-det pre { padding-bottom: .7rem; white-space: pre-wrap; font: 600 .78rem/1.5 ui-monospace, monospace; }
+
+@media (min-width: 800px), (orientation: landscape) and (min-width: 600px) {
+  #creador { inset: 0; margin: auto; max-width: min(62rem, calc(100vw - 2rem)); height: min(42rem, calc(100dvh - 2rem)); border-bottom: 1px solid var(--z-border); border-radius: 1.4rem; }
+  #creador .ficha-escena, #creador .ficha-escena.separada { flex: 1 1 52%; height: auto; min-height: 0; }
+  #creador .ficha-lado { flex: 1 1 48%; }
+}
+
+/* ═══ MODO PRUEBA ═══ */
+.prueba-cartel { position: relative; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3rem .8rem; padding: calc(.55rem + env(safe-area-inset-top)) .8rem .55rem; background: repeating-linear-gradient(135deg, #ffc933 0 14px, #f4b400 14px 28px); color: #14100a; font-size: .82rem; font-weight: 800; text-align: center; }
+.prueba-cartel a { text-decoration: underline; }
+html[data-prueba] #send { opacity: .45; }
+html[data-prueba] #accBtn, html[data-prueba] a[data-wa-prueba] { display: none !important; }
+html[data-prueba] #send[data-wa-prueba] { display: flex !important; }

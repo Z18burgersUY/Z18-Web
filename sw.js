@@ -15,7 +15,7 @@
        self.addEventListener('install', () => self.skipWaiting());
        self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).then(() => self.registration.unregister())));
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
-const CACHE = 'z18-v11';
+const CACHE = 'z18-v12';
 const ESPERA_RED = 3500;                                   // milisegundos que se le da a internet antes de mostrar la copia guardada
 // Lo que se guarda desde la primera visita (para que abra sin señal). Un archivo que falte no frena a los demás.
 const NUCLEO = ['./', 'index.html', 'tailwind.css', 'styles.css', 'app.js', 'event-manager.js', 'cocina.js', 'stock.js', 'logo.webp', 'logo-navidad.webp', 'manifest.webmanifest', 'icon-192.png'];
@@ -71,6 +71,6 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;         // Firebase, Google Fonts, Unsplash…: los maneja el navegador
   if (url.pathname.endsWith('/sw.js')) return;             // este archivo lo pide el navegador directo, siempre fresco
-  const nucleo = req.mode === 'navigate' || url.pathname.endsWith('/') || /\.(html|css|webmanifest)$/.test(url.pathname) || /\/(app|cocina|stock|event-manager|burger3d)\.js$/.test(url.pathname);
+  const nucleo = req.mode === 'navigate' || url.pathname.endsWith('/') || /\.(html|css|webmanifest)$/.test(url.pathname) || /\/(app|cocina|stock|event-manager|burger3d|prueba-app|prueba-creador|prueba-modo)\.js$/.test(url.pathname);
   event.respondWith(nucleo ? redPrimero(req, event) : guardadoYActualiza(req, event));
 });
