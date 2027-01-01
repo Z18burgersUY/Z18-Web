@@ -2001,3 +2001,9 @@ img[src^="./coca-"], img[src^="./smith44"] { object-fit: contain !important; }
 .sabor-card button[aria-pressed="true"] { border-color: rgb(var(--z-gold)); background: rgb(var(--z-gold) / .16); color: var(--z-ink); }
 .sabor-card button:focus-visible { outline: 3px solid rgb(var(--z-gold)); outline-offset: 2px; }
 .photo:has(.foto-zero) img:not(.foto-zero) { opacity: 0; }
+
+/* carrito: los Puntos Z que suma este pedido, justo antes del total */
+.pts-carrito { padding: .55rem .75rem; border-radius: .8rem; border: 1px solid rgb(var(--z-fire) / .35); background: rgb(var(--z-fire) / .08); }
+.pts-carrito[hidden] { display: none; }
+.pts-carrito b { display: block; font-size: .85rem; font-weight: 800; }
+.pts-carrito small { display: block; margin-top: .1rem; font-size: .72rem; line-height: 1.35; color: var(--z-muted); }

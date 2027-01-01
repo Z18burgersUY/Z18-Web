@@ -615,6 +615,34 @@ function pintarEntrega() {
   if (entPlegado) { const d = datosEntrega(); $('entResumenTxt').textContent = [d.direccion, d.nombre, d.telefono].filter(Boolean).join(' · '); }
 }
 
+// Puntos Z de este pedido, arriba del total: cuántos suma ($25 = 1, igual que el código que crea el panel) y qué premio alcanza para canjear.
+// (Usa solo cosas declaradas antes del primer renderCart de la carga.)
+function pintarPuntosCarrito() {
+  let caja = $('cartPuntos');
+  if (!caja) {
+    caja = document.createElement('p'); caja.id = 'cartPuntos'; caja.className = 'pts-carrito';
+    $('total').closest('.total-fila').before(caja);
+  }
+  const suma = Math.floor(total() / PESOS_POR_PUNTO_Z);
+  caja.hidden = suma < 1;
+  if (caja.hidden) return;
+  const conSaldo = !!(user && user.uid && perfilListo), tengo = conSaldo ? puntosZ : 0;
+  const pts = n => `${n} ${n === 1 ? 'Punto Z' : 'Puntos Z'}`;
+  let titulo = `Sumás ${pts(Math.min(suma, TOPE_Z - tengo))} con este pedido`, detalle = 'Pedilo, te pasamos el código y lo canjeás en «Mi cuenta».';
+  if (tengo >= TOPE_Z) {
+    titulo = 'Tu billetera de Puntos Z está llena';
+    detalle = `Canjeá un premio antes de usar otro código: el máximo es ${TOPE_Z}.`;
+  } else {
+    const van = Math.min(TOPE_Z, tengo + suma), hay = RECOMPENSAS_Z.filter(r => !sinStock(redeemName(r)));
+    const alcanza = hay.filter(r => r.cost <= van).reduce((a, r) => (!a || r.cost > a.cost ? r : a), null), proximo = hay.find(r => r.cost > van);
+    const premio = alcanza ? `alcanza para canjear ${alcanza.name}` : proximo ? `te faltan ${proximo.cost - van} para ${proximo.name}` : '';
+    if (premio) detalle += conSaldo ? ` Vas a tener ${van}: ${premio}.` : ` ${premio[0].toUpperCase()}${premio.slice(1)}.`;
+  }
+  caja.innerHTML = '<b></b><small></small>';
+  caja.firstChild.textContent = `⭐ ${titulo}`;
+  caja.lastChild.textContent = detalle;
+}
+
 const renderCart = () => {
   const aviso = ajustarMejora();                      // la «Mejora de papas» solo existe junto a papas comunes (ver papasDe)
   ajustarDetalles();
@@ -626,6 +654,7 @@ const renderCart = () => {
   $('badge').classList.toggle('grid', !!c);
   $('sub').textContent = $('total').textContent = money(total());
   pintarBarra(c, total());
+  pintarPuntosCarrito();
   $('clear').hidden = !c;
   pintarEntrega();                                    // sin productos no hay datos de entrega que pedir
   $('cartCuenta').textContent = c ? `${c} ${c === 1 ? 'producto' : 'productos'}` : '';
@@ -701,6 +730,7 @@ const setCart = open => {
   document.body.style.overflow = open ? 'hidden' : '';
   if (open) {
     if (window.Z18Stock) window.Z18Stock.actualizar();   // stock fresco antes de enviar
+    pintarPuntosCarrito();
     cargarEntrega();                                  // nombre, teléfono y entrega: lo último que se usó en este dispositivo o los datos de la cuenta
     entPlegado = validarEntrega(); pintarEntrega();
     if ($('note').value.trim()) $('notaBox').open = true;
@@ -1926,6 +1956,7 @@ const toggleFavPedido = async id => {
 
 const setPrefsMsg = (t, ok) => { const m = $('prefsMsg'); m.textContent = t; m.className = ok ? 'mt-2 text-center text-xs font-semibold text-gold' : 'err mt-2 text-center'; };
 const paintProfile = () => {
+  pintarPuntosCarrito();                             // el saldo cambió (entró, salió, canjeó un código): el carrito lo refleja
   paintPuntosZ(); paintFavorites(); renderHistory(); paintMisiones(); paintLeyenda();
   if (!prefsDirty) { $('payMethod').value = paymentMethod; $('kitchenNotes').value = kitchenNotes; }   // no pisa lo que el cliente está escribiendo
 };
